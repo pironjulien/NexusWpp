@@ -429,13 +429,18 @@ namespace DesktopHtmlHost
                 retryCount++;
                 if (retryCount >= maxRetries)
                 {
-                    searchTimer.Stop();
-                    if (!desktopAttached)
-                    {
-                        Application.Exit();
-                    }
+                    // Held by Progman: enough. No desktop layer at all (Explorer still down): keep looking, slowly.
+                    // Exiting here left no wallpaper until the next sign-in when Explorer came back later.
+                    if (desktopAttached) searchTimer.Stop();
+                    else if (retryCount == maxRetries) Program.LogDebug("No desktop layer after 30 s: still looking, every 2 s.");
                 }
+                searchTimer.Interval = SearchIntervalMs(retryCount);
             }
+        }
+
+        internal static int SearchIntervalMs(int retries)
+        {
+            return retries < maxRetries ? 100 : 2000;
         }
 
         private void AttachToDesktopParent(IntPtr parent, bool temporary)
@@ -625,6 +630,7 @@ namespace DesktopHtmlHost
             if (searchTimer != null)
             {
                 searchTimer.Stop();
+                searchTimer.Interval = SearchIntervalMs(0);
                 searchTimer.Start();
             }
         }

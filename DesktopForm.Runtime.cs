@@ -212,10 +212,8 @@ namespace DesktopHtmlHost
                 if (renderWindow == IntPtr.Zero || !IsWindow(renderWindow)) FindRenderWindow();
                 else PublishMouseRouting();
                 string reason;
-                bool fullscreen = DesktopVisibility.ShouldSuspend(this.Handle, out reason);
                 bool forced = sessionInactive || displayOff;
-                if (sessionInactive) { fullscreen = true; reason = "session inactive"; }
-                else if (displayOff) { fullscreen = true; reason = "display off"; }
+                bool fullscreen = IsDesktopHidden(sessionInactive, displayOff, ScanDesktop, out reason);
                 fullscreenReason = reason;
                 // Elapsed time, not call count: page requests and session events also run this check.
                 if (!fullscreen) coveredPending = false;
@@ -228,6 +226,22 @@ namespace DesktopHtmlHost
             {
                 Program.LogDebug("Fullscreen detection error: " + ex.Message);
             }
+        }
+
+        internal delegate bool CoverageScan(out string reason);
+
+        private bool ScanDesktop(out string reason)
+        {
+            return DesktopVisibility.ShouldSuspend(Handle, out reason);
+        }
+
+        // A locked session or a display that is off pauses whatever the windows do: they are not enumerated then
+        // (this check runs four times a second, all night behind a lock screen).
+        internal static bool IsDesktopHidden(bool sessionInactive, bool displayOff, CoverageScan scan, out string reason)
+        {
+            if (sessionInactive) { reason = "session inactive"; return true; }
+            if (displayOff) { reason = "display off"; return true; }
+            return scan(out reason);
         }
 
         private void SetRuntimeSuspended(bool suspended)

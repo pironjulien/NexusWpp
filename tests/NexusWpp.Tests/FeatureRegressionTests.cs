@@ -199,6 +199,37 @@ public sealed class FeatureRegressionTests
         }
     }
 
+    // A clock set back (end of daylight saving time, a correction) must not hold the temperature and the ping.
+    [Fact]
+    public void ThrottlesIgnoreTheSystemClock()
+    {
+        Assert.True(TelemetryCollector.Elapsed(0, -1, 5000), "a reading never taken is due");
+        Assert.False(TelemetryCollector.Elapsed(4999, 0, 5000));
+        Assert.True(TelemetryCollector.Elapsed(5000, 0, 5000));
+        Assert.DoesNotContain("DateTime.Now", File.ReadAllText(Path.Combine(Repository.Root, "TelemetryCollector.cs")), StringComparison.Ordinal);
+    }
+
+    // The form recreated after an Explorer restart makes a new collector: the old one must not stay in memory behind
+    // the static network events, nor keep its NVML session open.
+    [Fact]
+    public void ReplacedCollectorLeavesNothingBehind()
+    {
+        WeakReference network = DisposedNetworkTelemetry();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.False(network.IsAlive, "a disposed NetworkTelemetry is no longer held by NetworkChange");
+        Assert.Matches(@"network\.Dispose\(\);\s*nvidiaTelemetry\.Close\(\);", File.ReadAllText(Path.Combine(Repository.Root, "TelemetryCollector.cs")));
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static WeakReference DisposedNetworkTelemetry()
+    {
+        var network = new NetworkTelemetry();
+        network.Dispose();
+        return new WeakReference(network);
+    }
+
     [Fact]
     public void Network()
     {
@@ -218,7 +249,7 @@ public sealed class FeatureRegressionTests
         }
         Assert.True(NetworkTelemetry.WlanOpcodeRssi==0x10000102,"RSSI opcode constant");
         using(var perf=new PdhQuery()) {
-            var net=new NetworkTelemetry();net.AddCounters(perf);perf.Collect();System.Threading.Thread.Sleep(300);
+            using var net=new NetworkTelemetry();net.AddCounters(perf);perf.Collect();System.Threading.Thread.Sleep(300);
             bool sampled=perf.Collect();net.Update(perf,sampled);
             Console.WriteLine("INFO network type={0} name={1} rx={2} KiB/s tx={3} KiB/s link={4} Mb/s",net.Type,net.Name,net.RxKBps,net.TxKBps,net.LinkSpeedMbps);
             Assert.True(net.Type=="none" ? net.Name=="" && net.Ip=="" && net.LinkSpeedMbps==0 : net.Name!="" && net.Ip!="","offline network has no invented identity");

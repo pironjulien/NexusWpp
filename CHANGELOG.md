@@ -7,6 +7,24 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+### Fixed
+- The CPU temperature and the ping no longer stand still when the system clock goes back (end of daylight saving
+  time, a time correction): their 5-second throttles counted on the local time, so they held the old values for as
+  long as the correction, up to an hour. They now count on the collector's own clock.
+- When Explorer stays down for more than 30 seconds (a crash, a slow restart), the wallpaper keeps looking for the
+  desktop layer every 2 seconds instead of ending the app until the next sign-in.
+- Settings, "logs folder": the Store app opened its package folder even when the log is written in
+  `%LOCALAPPDATA%\NexusWpp` (the folder left by a standalone install or a development build, which Windows then keeps
+  using). The button now opens the folder that holds the log.
+- A collector replaced after an Explorer restart no longer stays in memory behind the Windows network events, and
+  closes its NVIDIA (NVML) session, so a later driver update cannot leave the library loaded with stale handles.
+
+### Changed
+- Behind a lock screen or with the display off, the windows are no longer enumerated four times a second: the pause
+  is certain there.
+- Tests log under `work\tests`, never in the user's own log (they wrote `%LOCALAPPDATA%\NexusWpp\webview_debug.log`,
+  which the installed wallpaper can share).
+
 ## [1.1.2.0] - 2026-11-28
 
 ### Changed

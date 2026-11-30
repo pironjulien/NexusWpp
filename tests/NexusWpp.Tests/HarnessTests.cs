@@ -127,6 +127,62 @@ public sealed class HostSourceTests
         Assert.Contains("ApplicationConfiguration.Initialize();", File.ReadAllText(Path.Combine(Repository.Root, "Program.cs")), StringComparison.Ordinal);
     }
 
+    // Tests never write the user's own log: the installed wallpaper may share that file.
+    [Fact]
+    public void TestsLogUnderWork()
+    {
+        string? log = DesktopHtmlHost.Program.LogPathOverride;
+        Assert.NotNull(log);
+        Assert.StartsWith(Path.Combine(Repository.Root, "work") + Path.DirectorySeparatorChar, log, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // The settings window opens the folder that really holds the log. A Store process uses its package copy of the
+    // file when there is one, else the real file when an EXE install left one, else creates it in the package.
+    [Fact]
+    public void LogsFolderIsTheOneHoldingTheLog()
+    {
+        string root = Repository.Output("tests", "logs-folder-" + Guid.NewGuid().ToString("N"));
+        string real = Directory.CreateDirectory(Path.Combine(root, "real")).FullName, package = Path.Combine(root, "package");
+        Assert.Equal(real, DesktopHtmlHost.Program.ChooseLogsFolder(real, package)); // not packaged, or nothing redirected yet
+        Directory.CreateDirectory(package);
+        Assert.Equal(package, DesktopHtmlHost.Program.ChooseLogsFolder(real, package)); // no log yet: created in the package
+        File.WriteAllText(Path.Combine(real, DesktopHtmlHost.Program.LogFileName), "");
+        Assert.Equal(real, DesktopHtmlHost.Program.ChooseLogsFolder(real, package)); // only the real folder has the log
+        File.WriteAllText(Path.Combine(package, DesktopHtmlHost.Program.LogFileName), "");
+        Assert.Equal(package, DesktopHtmlHost.Program.ChooseLogsFolder(real, package)); // the package copy wins
+        Directory.Delete(root, true);
+    }
+
+    // Behind a lock screen or with the display off, the pause is certain: the windows are not enumerated.
+    [Fact]
+    public void LockedSessionOrDisplayOffSkipsTheWindowScan()
+    {
+        int scans = 0;
+        DesktopHtmlHost.DesktopForm.CoverageScan scan = (out string why) => { scans++; why = "desktop visible"; return false; };
+        Assert.True(DesktopHtmlHost.DesktopForm.IsDesktopHidden(true, false, scan, out string reason));
+        Assert.Equal("session inactive", reason);
+        Assert.True(DesktopHtmlHost.DesktopForm.IsDesktopHidden(true, true, scan, out reason));
+        Assert.Equal("session inactive", reason);
+        Assert.True(DesktopHtmlHost.DesktopForm.IsDesktopHidden(false, true, scan, out reason));
+        Assert.Equal("display off", reason);
+        Assert.Equal(0, scans);
+        Assert.False(DesktopHtmlHost.DesktopForm.IsDesktopHidden(false, false, scan, out reason));
+        Assert.Equal("desktop visible", reason);
+        Assert.Equal(1, scans);
+    }
+
+    // Explorer down for more than 30 s (crash, slow restart): the wallpaper keeps looking for the desktop layer,
+    // every 2 s, instead of ending the app until the next sign-in.
+    [Fact]
+    public void DesktopSearchSlowsDownInsteadOfEnding()
+    {
+        Assert.Equal(100, DesktopHtmlHost.DesktopForm.SearchIntervalMs(0));
+        Assert.Equal(100, DesktopHtmlHost.DesktopForm.SearchIntervalMs(299));
+        Assert.Equal(2000, DesktopHtmlHost.DesktopForm.SearchIntervalMs(300));
+        Assert.Equal(2000, DesktopHtmlHost.DesktopForm.SearchIntervalMs(100000));
+        Assert.DoesNotContain("Application.Exit()", File.ReadAllText(Path.Combine(Repository.Root, "DesktopForm.cs")), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void QuickResponsiveCasesKeepTheirCount()
     {

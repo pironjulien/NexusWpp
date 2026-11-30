@@ -139,6 +139,18 @@ namespace DesktopHtmlHost
             }
         }
 
+        internal const string LogFileName = "webview_debug.log";
+
+        // A packaged process reads and writes its LocalCache copy of a file first, then the real one; a file in
+        // neither is created in LocalCache. So the log lives in the real folder only when it exists there (an EXE
+        // install or a development build created it) and the package has no copy of its own.
+        internal static string ChooseLogsFolder(string folder, string redirected)
+        {
+            if (!Directory.Exists(redirected)) return folder;
+            return File.Exists(Path.Combine(redirected, LogFileName)) || !File.Exists(Path.Combine(folder, LogFileName))
+                ? redirected : folder;
+        }
+
         // Folder holding webview_debug.log as Explorer sees it. A packaged process writes its
         // AppData into the package's LocalCache, which Explorer does not redirect.
         internal static unsafe string GetLogsFolderForShell()
@@ -158,7 +170,7 @@ namespace DesktopHtmlHost
                     {
                         string redirected = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                             "Packages", family, "LocalCache", "Local", AppDataFolderName);
-                        if (Directory.Exists(redirected)) return redirected;
+                        return ChooseLogsFolder(folder, redirected);
                     }
                 }
             }
@@ -351,7 +363,7 @@ namespace DesktopHtmlHost
         internal static void LogDebug(string message)
         {
             string line = string.Format(CultureInfo.InvariantCulture, "[{0}] {1}\r\n", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), message);
-            AppendLog(LogPathOverride ?? Path.Combine(GetAppDataFolder(), "webview_debug.log"), line);
+            AppendLog(LogPathOverride ?? Path.Combine(GetAppDataFolder(), LogFileName), line);
         }
 
         private static void CleanupStaleWebView2Processes()

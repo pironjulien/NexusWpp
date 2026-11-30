@@ -163,6 +163,12 @@ namespace DesktopHtmlHost
             }
             return driverInstance.Length > 0 && now - driverSince >= DriverSettleMs;
         }
+        // NVML counts its sessions: a collector replaced after an Explorer restart must close its own, or the
+        // next collector's shutdown on a driver change would leave the library loaded with stale handles.
+        internal void Close()
+        {
+            Release();
+        }
         void Release()
         {
             device = IntPtr.Zero;

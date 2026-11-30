@@ -72,11 +72,18 @@ namespace DesktopHtmlHost
         private long lastCollectMs = -1;
         private volatile int pingTime = -1;
         private volatile bool pingViaGateway;
-        private DateTime lastPingTime = DateTime.MinValue;
+        private long lastPingMs = -1;
         private const int PowerPlansRefreshSeconds = 5;
         private DateTime lastPowerPlansRefresh = DateTime.UtcNow;
         private volatile bool isPingPending;
-        private DateTime pingStartedAt = DateTime.MinValue;
+        private long pingStartedMs = -1;
+
+        // Throttles count on the collector's own clock. On the local time, a clock set back (the end of daylight
+        // saving time, a time correction) held the temperature and the ping still for as long, up to an hour.
+        internal static bool Elapsed(long nowMs, long sinceMs, long intervalMs)
+        {
+            return sinceMs < 0 || nowMs - sinceMs >= intervalMs;
+        }
 
         // Process lists and cached top processes (ProcessRanking.cs)
         // Replaced as a whole by the ranking worker; read once per collection.
@@ -169,6 +176,8 @@ namespace DesktopHtmlHost
                     perf = null;
                     processPerf?.Dispose();
                     processPerf = null;
+                    network.Dispose();
+                    nvidiaTelemetry.Close();
                 }
             });
         }
@@ -347,7 +356,7 @@ namespace DesktopHtmlHost
         private bool cpuThermalPerfUnavailable;
         private bool cpuThermalAcpiUnavailable;
         private int thermalPerfEmptyReads;
-        private DateTime lastCpuTempTime = DateTime.MinValue;
+        private long lastCpuTempMs = -1;
         private int cachedCpuTempC = -1;
         private string cpuTemperatureStatus = "unavailable";
         private bool coreBusyTimeAvailable;
@@ -684,11 +693,12 @@ namespace DesktopHtmlHost
         // sensor is exposed so the UI can substitute another real metric.
         private int GetCpuTemperature()
         {
-            if (lastCpuTempTime != DateTime.MinValue && (DateTime.Now - lastCpuTempTime).TotalSeconds < 5.0)
+            long nowMs = collectClock.ElapsedMilliseconds;
+            if (!Elapsed(nowMs, lastCpuTempMs, 5000))
             {
                 return cachedCpuTempC;
             }
-            lastCpuTempTime = DateTime.Now;
+            lastCpuTempMs = nowMs;
 
             double maxCelsius = double.MinValue;
 
@@ -973,12 +983,13 @@ namespace DesktopHtmlHost
         private void UpdatePing()
         {
             // A lost PingCompleted callback must not freeze the reading forever.
-            if (isPingPending && (DateTime.Now - pingStartedAt).TotalSeconds < 10.0) return;
-            if (lastPingTime != DateTime.MinValue && (DateTime.Now - lastPingTime).TotalSeconds < 5.0) return;
+            long nowMs = collectClock.ElapsedMilliseconds;
+            if (isPingPending && !Elapsed(nowMs, pingStartedMs, 10000)) return;
+            if (!Elapsed(nowMs, lastPingMs, 5000)) return;
 
-            lastPingTime = DateTime.Now;
+            lastPingMs = nowMs;
             isPingPending = true;
-            pingStartedAt = DateTime.Now;
+            pingStartedMs = nowMs;
             // Internet targets always come first (the last one that answered leads); the
             // gateway is a labelled last resort so LAN latency never poses as internet latency.
             var targets = new List<string> { "1.1.1.1", "8.8.8.8" };

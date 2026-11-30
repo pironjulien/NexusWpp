@@ -11,7 +11,7 @@ namespace DesktopHtmlHost
     // gateway) is enumerated only when Windows reports an address or availability change, with a
     // 30 s safety refresh; throughput comes from the shared PDH sample (about 2 ms instead of
     // about 20 ms for NetworkInterface statistics on every tick).
-    internal sealed class NetworkTelemetry
+    internal sealed class NetworkTelemetry : IDisposable
     {
         internal const string PdhReceived = @"\Network Interface(*)\Bytes Received/sec";
         internal const string PdhSent = @"\Network Interface(*)\Bytes Sent/sec";
@@ -38,14 +38,26 @@ namespace DesktopHtmlHost
         long previousBytesMs = -1;
         bool errorLogged;
 
+        readonly NetworkAddressChangedEventHandler addressChanged;
+        readonly NetworkAvailabilityChangedEventHandler availabilityChanged;
+
         internal NetworkTelemetry()
         {
+            addressChanged = (s, e) => identityDirty = true;
+            availabilityChanged = (s, e) => identityDirty = true;
             try
             {
-                NetworkChange.NetworkAddressChanged += (s, e) => identityDirty = true;
-                NetworkChange.NetworkAvailabilityChanged += (s, e) => identityDirty = true;
+                NetworkChange.NetworkAddressChanged += addressChanged;
+                NetworkChange.NetworkAvailabilityChanged += availabilityChanged;
             }
             catch (Exception ex) { Program.LogDebug("Network change notifications unavailable: " + ex.Message); }
+        }
+
+        // The events are static: without this, every collector replaced after an Explorer restart stays in memory.
+        public void Dispose()
+        {
+            NetworkChange.NetworkAddressChanged -= addressChanged;
+            NetworkChange.NetworkAvailabilityChanged -= availabilityChanged;
         }
 
         internal void AddCounters(PdhQuery? perf)

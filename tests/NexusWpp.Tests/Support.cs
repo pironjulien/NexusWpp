@@ -26,6 +26,20 @@ namespace NexusWpp.Tests
         }
     }
 
+    // The host sources are compiled into this assembly: without this, their Program.LogDebug writes the user's own
+    // log (%LOCALAPPDATA%\NexusWpp), which the installed wallpaper shares. Set before any test or helper process runs.
+    static class TestLog
+    {
+        internal static readonly string Folder = Path.Combine(Repository.Root, "work", "tests");
+
+        [System.Runtime.CompilerServices.ModuleInitializer]
+        internal static void Redirect()
+        {
+            Directory.CreateDirectory(Folder);
+            DesktopHtmlHost.Program.LogPathOverride = Path.Combine(Folder, "host.log");
+        }
+    }
+
     // WinForms and WebView2 harnesses: one STA thread per run, as in the host's UI thread. Their windows are off screen
     // and never activated (WS_EX_NOACTIVATE), so a run never takes the foreground or the keyboard.
     static partial class Sta
