@@ -7,6 +7,8 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.3.0] - 2026-11-30
+
 ### Fixed
 - The CPU temperature and the ping no longer stand still when the system clock goes back (end of daylight saving
   time, a time correction): their 5-second throttles counted on the local time, so they held the old values for as
@@ -810,7 +812,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.2.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.3.0...HEAD
+[1.1.3.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.2.0...v1.1.3.0
 [1.1.2.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.1.0...v1.1.2.0
 [1.1.1.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.0.0...v1.1.1.0
 [1.1.0.0]: https://github.com/pironjulien/NexusWpp/compare/v1.0.72.0...v1.1.0.0

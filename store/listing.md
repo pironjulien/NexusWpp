@@ -50,10 +50,12 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.2.0)
+### Nouveautés de cette version (1.1.3.0)
 
-- Plus léger en pause : quand une fenêtre couvre le bureau, NexusWpp rend à Windows environ 300 Mo de mémoire vive, et le fond revient toujours instantanément.
-- Correction : un bouton de mode d'alimentation ne reste plus enfoncé quand une fenêtre recouvre le bureau, ou que la session se verrouille, pendant que vous cliquez dessus.
+- Correction : la température du processeur et le ping ne restent plus figés quand l'horloge de Windows recule (passage à l'heure d'hiver).
+- Correction : si l'Explorateur Windows met plus de 30 secondes à redémarrer, le fond d'écran revient tout seul au lieu de se fermer.
+- Encore plus discret : session verrouillée ou écran éteint, NexusWpp ne surveille plus les fenêtres.
+- Réglages : le bouton du dossier des journaux ouvre toujours le bon dossier.
 
 ---
 
@@ -101,7 +103,9 @@ Privacy: everything is measured locally. No account, no ads, no data collected o
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.2.0)
+### What's new in this version (1.1.3.0)
 
-- Lighter while paused: when a window covers the desktop, NexusWpp gives about 300 MB of memory back to Windows, and the wallpaper still returns instantly.
-- Fix: a power mode button no longer stays pressed when a window covers the desktop, or the session locks, while you are clicking it.
+- Fix: the CPU temperature and the ping no longer stand still when the Windows clock goes back (end of daylight saving time).
+- Fix: when Windows Explorer takes more than 30 seconds to restart, the wallpaper comes back by itself instead of closing.
+- Even quieter: with the session locked or the display off, NexusWpp no longer watches the windows.
+- Settings: the logs folder button always opens the right folder.
