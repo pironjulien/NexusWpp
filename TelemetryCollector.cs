@@ -796,7 +796,7 @@ namespace DesktopHtmlHost
                     }
                 }
             }
-            catch {}
+            catch (Exception ex) { Program.LogOnce("NPU discovery " + ex.GetType().FullName, "NPU discovery error: " + ex.Message); }
 
             return "";
         }
@@ -922,7 +922,7 @@ namespace DesktopHtmlHost
                     return activeGuid.ToString();
                 }
             }
-            catch {}
+            catch (Exception ex) { Program.LogOnce("Active power plan " + ex.GetType().FullName, "Active power plan read error: " + ex.Message); }
 
             return "";
         }
@@ -1256,7 +1256,7 @@ namespace DesktopHtmlHost
                     }
                 }
             }
-            catch {}
+            catch (Exception ex) { Program.LogOnce("Power status " + ex.GetType().FullName, "Power status read error: " + ex.Message); }
 
             // A runtime-suspended discrete GPU (Optimus/hybrid laptops) is never polled: sensors
             // would wake it. Its last reading turns stale, then unavailable.

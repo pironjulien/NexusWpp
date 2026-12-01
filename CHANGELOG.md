@@ -7,6 +7,20 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+### Fixed
+- A crash no longer replaces the previous one in `crash.txt`: each crash is added with its date and version (256 KB,
+  then `crash.txt.old`) and named in the log at the moment it happened.
+- Only the app writes the user's log: a test runner or a tool that compiles the app's sources logs next to its own
+  executable, even without the tests' redirection (the log held lines from `work\tests\bin\Debug`).
+- Telemetry failures that were silently swallowed (NPU discovery, active power plan, power status) are logged once per
+  cause.
+
+### Changed
+- The log no longer records the page's telemetry request after every resume (already logged as "Runtime resumed"):
+  it pushed the errors out to `webview_debug.log.old`.
+- Each start logs the real path of the log file; the README documents its two possible folders (standalone EXE and
+  Store app).
+
 ### Removed
 - CI: the zizmor workflow audit. CodeQL (language `actions`) and OpenSSF Scorecard already audit the workflows.
 

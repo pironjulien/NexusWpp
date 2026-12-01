@@ -10,6 +10,13 @@ namespace DesktopHtmlHost
     // WebView2 creation, page wiring and host messages.
     public partial class DesktopForm
     {
+        // Routine page messages stay out of the log: the panel bounds follow every layout change and the telemetry
+        // request follows every resume (already logged as "Runtime resumed"), so they would push errors into the .old file.
+        internal static bool ShouldLogPageMessage(string message)
+        {
+            return !message.StartsWith("BOUNDS:", StringComparison.Ordinal) && message != "REQUEST_TELEMETRY";
+        }
+
         private async void InitializeWebViewAsync()
         {
             if (webViewInitialized) return;
@@ -66,7 +73,7 @@ namespace DesktopHtmlHost
                         if (ev.Source != "http://nexuswpp.local/index.html") return;
 
                         string msg = ev.TryGetWebMessageAsString();
-                        if (msg != null && !msg.StartsWith("BOUNDS:", StringComparison.Ordinal))
+                        if (msg != null && ShouldLogPageMessage(msg))
                         {
                             Program.LogDebug(msg);
                         }

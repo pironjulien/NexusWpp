@@ -224,6 +224,7 @@ of a physical TV nor a multi-monitor topology with different DPIs.
 
 - Hardware is detected automatically via WMI, Win32, Windows network interfaces and NVML (NVIDIA driver) when available.
 - The MSIX is installed by Windows in `WindowsApps`; only the standalone EXE mode uses `C:\nexuswpp`. Data and the WebView2 profile stay in the local user folder.
+- Logs: `webview_debug.log` (1 MB, then `webview_debug.log.old`) and `crash.txt` (every crash with its date and version, 256 KB, then `crash.txt.old`) live in one of two folders. The standalone EXE and development builds use `%LOCALAPPDATA%\NexusWpp`. The Store app writes to `%LOCALAPPDATA%\Packages\julienpiron.fr.NexusWpp_yq2nr3sn86fpg\LocalCache\Local\NexusWpp`, unless a log already exists in `%LOCALAPPDATA%\NexusWpp` (left by an EXE install or a development build) and the package has no log of its own: Windows then keeps that one. Each start writes a `Log file:` line with the real path, and Settings, "Open logs folder", opens it.
 - The Start menu shortcut is created in the common Windows folder, not in a hard-coded user path.
 - The wallpaper works without a Node server and without npm dependencies.
 - The power plan selector confirms the active Windows GUID and ignores clicks when another application covers the panel.

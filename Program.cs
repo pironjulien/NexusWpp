@@ -63,6 +63,8 @@ namespace DesktopHtmlHost
                 FirstLaunch = !File.Exists(WelcomeFlagPath) && !Directory.Exists(GetWebViewUserDataFolder());
                 if (!FirstLaunch) MarkWelcomeShown();
                 LogDebug("NexusWpp " + NexusWpp.ReleaseVersion.Value + (IsPackaged ? " (Store)" : " (EXE)") + " starting on Windows " + RealWindowsVersion() + " (" + Application.ExecutablePath + ").");
+                // Read once the line above exists: a Store process creates the log in its package's LocalCache.
+                LogDebug("Log file: " + LogPathForShell());
 
                 // Per-monitor v2 DPI awareness (NexusWpp.csproj), visual styles and GDI+ text rendering,
                 // before any window exists: every coordinate is a physical pixel on every monitor.
@@ -311,21 +313,27 @@ namespace DesktopHtmlHost
             return html;
         }
 
-        private static void WriteCrashLog(Exception ex)
+        internal const string CrashFileName = "crash.txt";
+        internal const long MaxCrashBytes = 256 * 1024;
+
+        // Every crash is kept (date, version, full exception), next to the log and rotated like it, and named in the
+        // log so its place among the other events is visible.
+        internal static void WriteCrashLog(Exception ex)
         {
             try
             {
-                string dir = GetAppDataFolder();
-                Directory.CreateDirectory(dir);
-                File.WriteAllText(Path.Combine(dir, "crash.txt"), "[" + DateTime.Now.ToString("s", CultureInfo.InvariantCulture) + "] NexusWpp " +
-                    NexusWpp.ReleaseVersion.Value + (IsPackaged ? " (Store)" : " (EXE)") + "\r\n" + ex);
+                string? folder = Path.GetDirectoryName(LogPath);
+                string crashPath = Path.Combine(string.IsNullOrEmpty(folder) ? GetAppDataFolder() : folder, CrashFileName);
+                AppendLog(crashPath, "[" + DateTime.Now.ToString("s", CultureInfo.InvariantCulture) + "] NexusWpp " +
+                    NexusWpp.ReleaseVersion.Value + (IsPackaged ? " (Store)" : " (EXE)") + "\r\n" + ex + "\r\n\r\n", MaxCrashBytes);
+                LogDebug("Crash: " + ex.GetType().FullName + ": " + ex.Message + " (details in " + CrashFileName + ").");
             }
             catch { }
         }
 
         private static readonly object logLock = new object();
         internal const long MaxLogBytes = 1024 * 1024;
-        private static void AppendLog(string filePath, string content)
+        private static void AppendLog(string filePath, string content, long maxBytes = MaxLogBytes)
         {
             try
             {
@@ -337,11 +345,11 @@ namespace DesktopHtmlHost
                         Directory.CreateDirectory(directory);
                     }
 
-                    // Rotation: at most 1 MB current log plus one previous file.
+                    // Rotation: at most maxBytes in the current file plus one previous file.
                     if (File.Exists(filePath))
                     {
                         FileInfo fi = new FileInfo(filePath);
-                        if (fi.Length > MaxLogBytes)
+                        if (fi.Length > maxBytes)
                         {
                             string backupPath = filePath + ".old";
                             if (File.Exists(backupPath))
@@ -360,10 +368,51 @@ namespace DesktopHtmlHost
         // Tests that compile the host sources log to their own folder, never the user's log.
         internal static string? LogPathOverride { get; set; }
 
+        private const string AppAssemblyName = "nexuswpp";
+
+        // Only the app itself writes the user's log (%LOCALAPPDATA%\NexusWpp, shared with the installed wallpaper). Any
+        // other process that compiles these sources (a test runner, a tool) logs next to its own executable, even when
+        // it forgets LogPathOverride.
+        internal static string ResolveLogPath(string? overridePath, string? entryAssemblyName, string appDataFolder, string baseDirectory)
+        {
+            if (!string.IsNullOrEmpty(overridePath)) return overridePath;
+            return string.Equals(entryAssemblyName, AppAssemblyName, StringComparison.OrdinalIgnoreCase)
+                ? Path.Combine(appDataFolder, LogFileName)
+                : Path.Combine(baseDirectory, LogFileName);
+        }
+
+        internal static string LogPath
+        {
+            get
+            {
+                return ResolveLogPath(LogPathOverride, System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name,
+                    GetAppDataFolder(), AppContext.BaseDirectory);
+            }
+        }
+
+        // The log as Explorer shows it (a Store process may write it in its package's LocalCache), written at startup.
+        internal static string LogPathForShell()
+        {
+            string path = LogPath;
+            return string.Equals(path, Path.Combine(GetAppDataFolder(), LogFileName), StringComparison.OrdinalIgnoreCase)
+                ? Path.Combine(GetLogsFolderForShell(), LogFileName) : path;
+        }
+
         internal static void LogDebug(string message)
         {
             string line = string.Format(CultureInfo.InvariantCulture, "[{0}] {1}\r\n", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), message);
-            AppendLog(LogPathOverride ?? Path.Combine(GetAppDataFolder(), LogFileName), line);
+            AppendLog(LogPath, line);
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> loggedCauses =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
+
+        // A failure that may repeat on every telemetry tick: one line per cause for the process's life.
+        internal static bool LogOnce(string cause, string message)
+        {
+            if (!loggedCauses.TryAdd(cause, 0)) return false;
+            LogDebug(message + " (logged once)");
+            return true;
         }
 
         private static void CleanupStaleWebView2Processes()

@@ -136,6 +136,83 @@ public sealed class HostSourceTests
         Assert.StartsWith(Path.Combine(Repository.Root, "work") + Path.DirectorySeparatorChar, log, StringComparison.OrdinalIgnoreCase);
     }
 
+    // The test log keeps growing across runs: a rotation between two writes moves the first one to the .old file.
+    // Read while other tests may be writing it.
+    static string WithRotated(string path) => ReadShared(path + ".old") + ReadShared(path);
+
+    static string ReadShared(string path)
+    {
+        if (!File.Exists(path)) return "";
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    // Only the app writes the user's log: a test runner or a tool that compiles the host sources without setting the
+    // override logs next to its own executable (the user's log held lines from work\tests\bin\Debug).
+    [Fact]
+    public void OnlyTheAppWritesTheUserLog()
+    {
+        const string appData = @"C:\Users\u\AppData\Local\NexusWpp", testBin = @"C:\repo\work\tests\bin\Debug";
+        Assert.Equal(Path.Combine(appData, "webview_debug.log"), DesktopHtmlHost.Program.ResolveLogPath(null, "nexuswpp", appData, testBin));
+        Assert.Equal(Path.Combine(testBin, "webview_debug.log"), DesktopHtmlHost.Program.ResolveLogPath(null, "NexusWpp.Tests", appData, testBin));
+        Assert.Equal(Path.Combine(testBin, "webview_debug.log"), DesktopHtmlHost.Program.ResolveLogPath(null, "testhost", appData, testBin));
+        Assert.Equal(Path.Combine(testBin, "webview_debug.log"), DesktopHtmlHost.Program.ResolveLogPath(null, null, appData, testBin));
+        Assert.Equal(@"C:\o\host.log", DesktopHtmlHost.Program.ResolveLogPath(@"C:\o\host.log", "nexuswpp", appData, testBin));
+        // This very process is a test: even without the override, it would not reach the user's folder.
+        Assert.False(DesktopHtmlHost.Program.ResolveLogPath(null, System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name,
+            DesktopHtmlHost.Program.GetAppDataFolder(), AppContext.BaseDirectory).StartsWith(DesktopHtmlHost.Program.GetAppDataFolder(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    // Startup names the log file it writes, so a log sent by a user says which of the two folders it came from.
+    [Fact]
+    public void StartupNamesTheLogFile()
+    {
+        Assert.Equal(DesktopHtmlHost.Program.LogPath, DesktopHtmlHost.Program.LogPathForShell());
+        Assert.Contains("LogDebug(\"Log file: \" + LogPathForShell());", File.ReadAllText(Path.Combine(Repository.Root, "Program.cs")), StringComparison.Ordinal);
+    }
+
+    // Each crash is added to crash.txt (date, version, exception) instead of replacing the previous one, and named in the log.
+    [Fact]
+    public void CrashesAreKeptInHistory()
+    {
+        string crash = Path.Combine(Path.GetDirectoryName(DesktopHtmlHost.Program.LogPath)!, DesktopHtmlHost.Program.CrashFileName);
+        string first = "first-" + Guid.NewGuid().ToString("N"), second = "second-" + Guid.NewGuid().ToString("N");
+        DesktopHtmlHost.Program.WriteCrashLog(new InvalidOperationException(first));
+        DesktopHtmlHost.Program.WriteCrashLog(new InvalidOperationException(second));
+        string history = WithRotated(crash);
+        Assert.Contains(first, history, StringComparison.Ordinal);
+        Assert.Contains(second, history, StringComparison.Ordinal);
+        Assert.Contains("] NexusWpp " + NexusWpp.ReleaseVersion.Value, history, StringComparison.Ordinal);
+        Assert.Contains("Crash: System.InvalidOperationException: " + second, WithRotated(DesktopHtmlHost.Program.LogPath), StringComparison.Ordinal);
+    }
+
+    // Routine page messages (panel bounds, the telemetry request of every resume) stay out of the log; errors stay in.
+    [Fact]
+    public void RoutinePageMessagesAreNotLogged()
+    {
+        Assert.False(DesktopHtmlHost.DesktopForm.ShouldLogPageMessage("BOUNDS:1,2,3,4,1.2500"));
+        Assert.False(DesktopHtmlHost.DesktopForm.ShouldLogPageMessage("REQUEST_TELEMETRY"));
+        Assert.True(DesktopHtmlHost.DesktopForm.ShouldLogPageMessage("ERROR: x is not defined at app.js:12"));
+        Assert.True(DesktopHtmlHost.DesktopForm.ShouldLogPageMessage("CONSOLE_ERROR: failed"));
+        Assert.True(DesktopHtmlHost.DesktopForm.ShouldLogPageMessage("REQUEST_RUNTIME_STATE"));
+        Assert.True(DesktopHtmlHost.DesktopForm.ShouldLogPageMessage("SET_POWER:381b4222-f694-41f0-9685-ff5bb260df2e"));
+    }
+
+    // A telemetry failure that repeats on every tick is logged once per cause, never silently swallowed.
+    [Fact]
+    public void RepeatedTelemetryFailuresAreLoggedOnce()
+    {
+        string cause = "cause-" + Guid.NewGuid().ToString("N"), other = "other-" + Guid.NewGuid().ToString("N");
+        Assert.True(DesktopHtmlHost.Program.LogOnce(cause, "failure " + cause));
+        Assert.False(DesktopHtmlHost.Program.LogOnce(cause, "failure " + cause));
+        Assert.True(DesktopHtmlHost.Program.LogOnce(other, "failure " + other));
+        string log = WithRotated(DesktopHtmlHost.Program.LogPath);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(log, "failure " + cause));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(log, "failure " + other));
+        Assert.DoesNotMatch(@"(?m)^\s*catch\s*\{\s*\}\s*$", File.ReadAllText(Path.Combine(Repository.Root, "TelemetryCollector.cs")));
+    }
+
     // The settings window opens the folder that really holds the log. A Store process uses its package copy of the
     // file when there is one, else the real file when an EXE install left one, else creates it in the package.
     [Fact]
