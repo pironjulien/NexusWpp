@@ -7,6 +7,9 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+### Removed
+- CI: the zizmor workflow audit. CodeQL (language `actions`) and OpenSSF Scorecard already audit the workflows.
+
 ## [1.1.3.0] - 2026-11-30
 
 ### Fixed
