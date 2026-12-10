@@ -50,12 +50,11 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.3.0)
+### Nouveautés de cette version (1.1.4.0)
 
-- Correction : la température du processeur et le ping ne restent plus figés quand l'horloge de Windows recule (passage à l'heure d'hiver).
-- Correction : si l'Explorateur Windows met plus de 30 secondes à redémarrer, le fond d'écran revient tout seul au lieu de se fermer.
-- Encore plus discret : session verrouillée ou écran éteint, NexusWpp ne surveille plus les fenêtres.
-- Réglages : le bouton du dossier des journaux ouvre toujours le bon dossier.
+- Sécurité : NexusWpp embarque .NET 11.0.1, la mise à jour de sécurité de Microsoft du 8 décembre 2026.
+- Fiabilité : chaque plantage est conservé dans le journal avec sa date et sa version, au lieu de remplacer le précédent.
+- Journal plus clair : moins de lignes répétées après chaque reprise, et les erreurs de mesure sont notées une fois par cause.
 
 ---
 
@@ -103,9 +102,8 @@ Privacy: everything is measured locally. No account, no ads, no data collected o
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.3.0)
+### What's new in this version (1.1.4.0)
 
-- Fix: the CPU temperature and the ping no longer stand still when the Windows clock goes back (end of daylight saving time).
-- Fix: when Windows Explorer takes more than 30 seconds to restart, the wallpaper comes back by itself instead of closing.
-- Even quieter: with the session locked or the display off, NexusWpp no longer watches the windows.
-- Settings: the logs folder button always opens the right folder.
+- Security: NexusWpp carries .NET 11.0.1, Microsoft's security update of December 8, 2026.
+- Reliability: each crash is kept in the log with its date and version instead of replacing the previous one.
+- Clearer log: fewer repeated lines after each resume, and measurement errors are logged once per cause.

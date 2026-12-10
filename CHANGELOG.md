@@ -7,6 +7,12 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.4.0] - 2026-12-10
+
+### Security
+- Built with .NET 11.0.1, Microsoft's security update of 2026-12-08: the app and its installer carry the fixed runtime (self-contained), System.Management included.
+  Nothing changes in how you use it; the update arrives like any other version.
+
 ### Fixed
 - A crash no longer replaces the previous one in `crash.txt`: each crash is added with its date and version (256 KB,
   then `crash.txt.old`) and named in the log at the moment it happened.
@@ -829,7 +835,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.3.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.4.0...HEAD
+[1.1.4.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.3.0...v1.1.4.0
 [1.1.3.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.2.0...v1.1.3.0
 [1.1.2.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.1.0...v1.1.2.0
 [1.1.1.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.0.0...v1.1.1.0
