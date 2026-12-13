@@ -7,6 +7,9 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+### Changed
+- WebView2 SDK 1.0.4370.26 (was 1.0.4314.35).
+
 ## [1.1.4.0] - 2026-12-10
 
 ### Security
