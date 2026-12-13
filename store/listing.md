@@ -50,11 +50,9 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.4.0)
+### Nouveautés de cette version (1.1.5.0)
 
-- Sécurité : NexusWpp embarque .NET 11.0.1, la mise à jour de sécurité de Microsoft du 8 décembre 2026.
-- Fiabilité : chaque plantage est conservé dans le journal avec sa date et sa version, au lieu de remplacer le précédent.
-- Journal plus clair : moins de lignes répétées après chaque reprise, et les erreurs de mesure sont notées une fois par cause.
+- Moteur d'affichage à jour : NexusWpp utilise le dernier kit WebView2 de Microsoft (1.0.4370.26).
 
 ---
 
@@ -102,8 +100,6 @@ Privacy: everything is measured locally. No account, no ads, no data collected o
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.4.0)
+### What's new in this version (1.1.5.0)
 
-- Security: NexusWpp carries .NET 11.0.1, Microsoft's security update of December 8, 2026.
-- Reliability: each crash is kept in the log with its date and version instead of replacing the previous one.
-- Clearer log: fewer repeated lines after each resume, and measurement errors are logged once per cause.
+- Up-to-date display engine: NexusWpp uses Microsoft's latest WebView2 SDK (1.0.4370.26).

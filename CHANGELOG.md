@@ -7,6 +7,8 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.5.0] - 2026-12-13
+
 ### Changed
 - WebView2 SDK 1.0.4370.26 (was 1.0.4314.35).
 
@@ -838,7 +840,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.4.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.5.0...HEAD
+[1.1.5.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.4.0...v1.1.5.0
 [1.1.4.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.3.0...v1.1.4.0
 [1.1.3.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.2.0...v1.1.3.0
 [1.1.2.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.1.0...v1.1.2.0
