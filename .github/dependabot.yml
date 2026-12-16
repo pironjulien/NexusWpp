@@ -19,6 +19,8 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+      # Microsoft packages (Microsoft.*, System.*) are taken as soon as they ship (decision of 2026-12-16).
+      exclude: ["Microsoft.*", "System.*"]
     # Known upstream failure (2026-12): this job ends in dependency_not_found on System.CodeDom >= 11.0.1 (pulled by
     # System.Management 11) until Dependabot supports net11.0 (dependabot/dependabot-core#14636). Updates are redone by
     # hand meanwhile; once that issue is fixed, a red run here is a real error again.

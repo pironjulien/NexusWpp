@@ -786,7 +786,13 @@ function tickPhysics(timestamp, renderOnly) {
     if (!bgCanvas || bgCanvas.width !== canvas.width || bgCanvas.height !== canvas.height) {
         renderStaticBackground();
     }
-    ctx.drawImage(bgCanvas, 0, 0, width, height);
+    // Pixel for pixel, in backing-store space: drawn at the logical size, a backing store rounded
+    // from a fractional size (650 × 1.25 = 812.5 for 813 pixels) was resampled, and the filter read one
+    // column past the image: leftover GPU memory showed as coloured dashes at the canvas edge.
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(bgCanvas, 0, 0);
+    ctx.restore();
     
     // 2. Update node physics (elastic spring return back to target coordinates)
     for (let i = 0; i < telemetryNodeList.length; i++) {
@@ -879,8 +885,13 @@ function tickPhysics(timestamp, renderOnly) {
         
         if (node.offscreenCanvas) {
             // Draw SOTA Pre-rendered static body (Fast iGPU draw!)
-            const bodySize = node.offscreenCanvas.logicalSize;
-            ctx.drawImage(node.offscreenCanvas, -(node.radius + 12), -(node.radius + 12), bodySize, bodySize);
+            // A node lands between pixels, so its body is always filtered: the source stops one texel
+            // inside the image (its transparent margin), and the filter never reads past the edge.
+            const body = node.offscreenCanvas;
+            const texel = body.logicalSize / body.width;
+            const corner = -(node.radius + 12) + texel;
+            const bodySize = body.logicalSize - 2 * texel;
+            ctx.drawImage(body, 1, 1, body.width - 2, body.height - 2, corner, corner, bodySize, bodySize);
         } else {
             // Fallback / Dynamic NPU rendering
             // Draw simulated glow using concentric transparent circles (highly optimized, 0% GPU load!)

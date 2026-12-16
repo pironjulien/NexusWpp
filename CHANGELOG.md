@@ -7,6 +7,20 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.6.0] - 2026-12-16
+
+### Fixed
+- Two small coloured dashes (orange and purple) no longer show at the right edge of the radar, at the height of its
+  center (seen at 2560 × 1440 and 125 %). The radar background was redrawn slightly resized whenever the display
+  scaling gave the radar a fractional pixel width, and the resampling read one pixel column past the image, into
+  leftover graphics memory. The background is now copied pixel for pixel, and the node bodies are drawn from a
+  source that stays inside their transparent margin. The layout test checks every radar draw on every screen format,
+  with a case for this desktop (iGPU, NVIDIA GPU, two disks).
+
+### Changed
+- WebView2 SDK 1.0.4402.50 (was 1.0.4370.26), taken as soon as it shipped: Dependabot no longer holds Microsoft packages
+  (`Microsoft.*`, `System.*`) for 7 days.
+
 ## [1.1.5.0] - 2026-12-13
 
 ### Changed
@@ -840,7 +854,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.5.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.6.0...HEAD
+[1.1.6.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.5.0...v1.1.6.0
 [1.1.5.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.4.0...v1.1.5.0
 [1.1.4.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.3.0...v1.1.4.0
 [1.1.3.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.2.0...v1.1.3.0

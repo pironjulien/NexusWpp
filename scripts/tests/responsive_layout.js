@@ -179,6 +179,25 @@ window.inspectLayout = function () {
             right: node.x + node.radius + 12, bottom: node.y + node.radius + (node === telemetryNodes.npu ? 12 : 38) };
         if (!inside(bounds, { left: 0, top: 0, right: width, bottom: height })) issues.push('radar: clipped ' + node.label);
     }
+    // A cached canvas (radar background, node bodies) is either copied pixel for pixel or filtered from a
+    // source that stops one texel inside it: a filter at the edge reads past the image, into leftover GPU
+    // memory (coloured dashes at the right edge of the radar at 2560 x 1440 and 125 %).
+    const draws = [];
+    ctx.drawImage = function (image, ...args) {
+        if (image instanceof HTMLCanvasElement) draws.push({ image, args, matrix: ctx.getTransform() });
+        return CanvasRenderingContext2D.prototype.drawImage.call(this, image, ...args);
+    };
+    try { updatePhysics(0, true); } finally { delete ctx.drawImage; }
+    if (!draws.length) issues.push('radar: no cached canvas drawn');
+    for (const { image, args, matrix } of draws) {
+        const [sx, sy, sw, sh] = args.length === 8 ? args : [0, 0, image.width, image.height];
+        const [dx, dy, dw, dh] = args.length === 8 ? args.slice(4) : args.length === 4 ? args : [args[0], args[1], sw, sh];
+        const whole = value => Math.abs(value - Math.round(value)) < 1e-6;
+        const copied = matrix.b === 0 && matrix.c === 0 && whole(matrix.a * dw - sw) && Math.round(matrix.a * dw) === sw
+            && Math.round(matrix.d * dh) === sh && whole(matrix.d * dh) && whole(matrix.e + matrix.a * dx) && whole(matrix.f + matrix.d * dy);
+        const inset = sx >= 1 && sy >= 1 && sx + sw <= image.width - 1 && sy + sh <= image.height - 1;
+        if (!copied && !inset) { issues.push('radar: filtered cache reads past its edge'); break; }
+    }
     const canvasBounds = rect(canvas);
     const node = telemetryNodes.cpu;
     canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: canvasBounds.left + node.x * canvasBounds.width / width,

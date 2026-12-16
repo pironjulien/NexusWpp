@@ -50,9 +50,10 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.5.0)
+### Nouveautés de cette version (1.1.6.0)
 
-- Moteur d'affichage à jour : NexusWpp utilise le dernier kit WebView2 de Microsoft (1.0.4370.26).
+- Corrigé : deux petits traits de couleur n'apparaissent plus au bord droit du radar (vus en 2560 × 1440 à 125 %).
+- Moteur d'affichage à jour : NexusWpp utilise le dernier kit WebView2 de Microsoft (1.0.4402.50).
 
 ---
 
@@ -100,6 +101,7 @@ Privacy: everything is measured locally. No account, no ads, no data collected o
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.5.0)
+### What's new in this version (1.1.6.0)
 
-- Up-to-date display engine: NexusWpp uses Microsoft's latest WebView2 SDK (1.0.4370.26).
+- Fixed: two small coloured dashes no longer show at the right edge of the radar (seen at 2560 × 1440 and 125 %).
+- Up-to-date display engine: NexusWpp uses Microsoft's latest WebView2 SDK (1.0.4402.50).

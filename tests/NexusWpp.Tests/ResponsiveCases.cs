@@ -59,6 +59,13 @@ static class ResponsiveCases
                 item["disks"] = disks;
                 cases.Add(item);
             }
+        // The maintainer's desktop: 2560 x 1440 at 125 %, iGPU and NVIDIA GPU, two disks (eight radar nodes). Its 650 px
+        // radar has an 812.5 px backing store at 125 %, where the resampled background showed coloured dashes.
+        {
+            var item = Case("desktop-dual-gpu-2disks-2560x1440-125pct", 2048, 1152, 1.25, 4, "dual-gpu", true);
+            item["disks"] = 2;
+            cases.Add(item);
+        }
         // Laptop on battery: the longest battery line (percent, source, power, time left) and an NPU client name.
         foreach (var (sw, sh) in new[] { (800, 450), (432, 768), (1280, 720), (1920, 1080), (3840, 2160) })
             foreach (double dpr in new[] { 1, 1.5, 2 })
