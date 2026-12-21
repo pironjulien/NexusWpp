@@ -7,6 +7,8 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.8.0] - 2026-12-21
+
 ### Security
 - Installer: only Administrators and SYSTEM are trusted as owners of `C:\nexuswpp`, no longer the current user, whose
   unelevated programs could plant files there. Every file and folder gets its owner and access rights explicitly, and
@@ -900,7 +902,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.7.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.8.0...HEAD
+[1.1.8.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.7.0...v1.1.8.0
 [1.1.7.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.6.0...v1.1.7.0
 [1.1.6.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.5.0...v1.1.6.0
 [1.1.5.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.4.0...v1.1.5.0
