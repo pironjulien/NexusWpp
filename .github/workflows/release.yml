@@ -45,7 +45,8 @@ jobs:
             echo "v$version is already released: nothing to publish."
             echo "new=false" >> "$GITHUB_OUTPUT"
           else
-            tr -d '\r' < CHANGELOG.md | grep -q -- "^## \[${version//./\\.}\] - " || { echo "CHANGELOG.md has no '## [$version] - <date>' section."; exit 1; }
+            # Not grep -q: it stops at the first match, tr then dies of a broken pipe and pipefail fails the step (1.1.9.0).
+            tr -d '\r' < CHANGELOG.md | grep -- "^## \[${version//./\\.}\] - " > /dev/null || { echo "CHANGELOG.md has no '## [$version] - <date>' section."; exit 1; }
             echo "new=true" >> "$GITHUB_OUTPUT"
           fi
 
