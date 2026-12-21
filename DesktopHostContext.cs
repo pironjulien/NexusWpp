@@ -104,6 +104,8 @@ namespace DesktopHtmlHost
                 try { lost.Dispose(); }
                 catch (Exception ex) { Program.LogDebug("Lost wallpaper form disposal: " + ex.Message); }
             }
+            // "Quit" chosen in the settings window between the loss and this recreation.
+            if (Program.QuitRequestedByUser) { ExitThread(); return; }
             Program.LogDebug("Recreating the wallpaper window after the desktop parent was destroyed.");
             try
             {

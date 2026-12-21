@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -15,7 +15,6 @@ namespace DesktopHtmlHost
         private WebView2? webView;
         private readonly string htmlPath;
         private NotifyIcon? trayIcon;
-        private SettingsForm? settingsForm;
         private EventWaitHandle? showSettingsEvent;
         private RegisteredWaitHandle? showSettingsWait;
         private readonly System.Windows.Forms.Timer searchTimer;
@@ -290,7 +289,7 @@ namespace DesktopHtmlHost
             SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
             SystemEvents.PowerModeChanged += SystemEvents_PowerModeChanged;
             SystemEvents.SessionSwitch += SystemEvents_SessionSwitch;
-            SystemEvents.SessionEnding += SystemEvents_SessionEnding;
+            SystemEvents.SessionEnded += SystemEvents_SessionEnded;
 
             CreateTrayIcon();
             ListenForSettingsRequests();
@@ -635,7 +634,9 @@ namespace DesktopHtmlHost
             }
         }
 
-        private void SystemEvents_SessionEnding(object? sender, SessionEndingEventArgs e)
+        // Raised once the session really ends (WM_ENDSESSION), and when a Store update closes the app. Windows first asks
+        // (SessionEnding): a shutdown the user then cancels, because another app has unsaved work, must leave the wallpaper.
+        private void SystemEvents_SessionEnded(object? sender, SessionEndedEventArgs e)
         {
             Program.LogDebug("Windows session ending: closing NexusWpp cleanly.");
             BeginCleanShutdown();
@@ -692,10 +693,18 @@ namespace DesktopHtmlHost
             }
         }
 
+        // Before it is attached, the window is a top-level one: Windows' question about ending the session arrives here
+        // as a closing that may still be cancelled.
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            BeginCleanShutdown();
+            if (e.CloseReason != CloseReason.WindowsShutDown) BeginCleanShutdown();
             base.OnFormClosing(e);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            BeginCleanShutdown();
+            base.OnFormClosed(e);
         }
 
         protected override void Dispose(bool disposing)
@@ -707,7 +716,7 @@ namespace DesktopHtmlHost
                 SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
                 SystemEvents.PowerModeChanged -= SystemEvents_PowerModeChanged;
                 SystemEvents.SessionSwitch -= SystemEvents_SessionSwitch;
-                SystemEvents.SessionEnding -= SystemEvents_SessionEnding;
+                SystemEvents.SessionEnded -= SystemEvents_SessionEnded;
                 StopMouseHook();
                 telemetryCollector?.Dispose();
                 if (shellEvents != null) { shellEvents.Dispose(); shellEvents = null; }

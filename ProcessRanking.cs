@@ -33,11 +33,16 @@ namespace DesktopHtmlHost
         // Ranks every process: the four busiest by CPU (share of all logical processors) and the
         // largest private working set. pidNames receives pid -> name when the instances carry a pid.
         // Exponential average of each application's memory (all its processes by name) over about
-        // 10 minutes, one update per ranking (every `seconds`); the largest one, or null. Names gone
-        // fade out and are dropped under 1 MB. The compressed memory store is left out.
-        internal static ProcessUsage? UpdateAverages(Dictionary<string, double> averages, List<KeyValuePair<string, double>> ramRows, double seconds)
+        // 10 minutes, one update per ranking, `seconds` after the previous one (a pause ages the entries); the
+        // largest one, or null. Names gone fade out and are dropped under 1 MB. The compressed memory store is left out.
+        // `observed` is the time the averages stand for, 10 minutes at most: every sample weighs its share of it, so an
+        // application seen for a few seconds never counts as ten minutes of memory. A pause wears that time out, and the
+        // average starts again from the samples that follow it.
+        internal static ProcessUsage? UpdateAverages(Dictionary<string, double> averages, List<KeyValuePair<string, double>> ramRows, double seconds, ref double observed)
         {
-            double weight = 1 - Math.Exp(-seconds / 600.0);
+            double sample = Math.Clamp(seconds, 0.1, 10);
+            observed = Math.Min(observed, 600) * Math.Exp(-Math.Max(0, seconds - sample) / 600.0) + sample;
+            double weight = sample / observed;
             var current = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             foreach (var row in ramRows)
             {
@@ -51,8 +56,7 @@ namespace DesktopHtmlHost
                 if (next < 1 && !current.ContainsKey(name)) averages.Remove(name); else averages[name] = next;
                 current.Remove(name);
             }
-            // A newcomer starts from its first reading, as an average over one sample.
-            foreach (var entry in current) averages[entry.Key] = entry.Value;
+            foreach (var entry in current) averages[entry.Key] = entry.Value * weight;
             if (averages.Count == 0) return null;
             var best = averages.OrderByDescending(entry => entry.Value).First();
             return new ProcessUsage(best.Key, 0, (long)Math.Round(best.Value));
@@ -80,6 +84,7 @@ namespace DesktopHtmlHost
                 values.Enqueue(row.Value);
             }
             var processes = new List<ProcessUsage>(cpuRows.Count);
+            var load = new List<(double Cpu, ProcessUsage Process)>(cpuRows.Count);
             foreach (var row in cpuRows)
             {
                 double ramBytes = ram.TryGetValue(row.Key, out var values) && values.Count > 0 ? values.Dequeue() : 0;
@@ -87,9 +92,12 @@ namespace DesktopHtmlHost
                 if (IsAggregate(name, pid)) continue;
                 if (pid > 0 && pidNames != null) pidNames[pid] = name;
                 int cpuPercent = (int)Math.Min(99, Math.Round(Math.Max(0, row.Value) / cpuCount));
-                processes.Add(new ProcessUsage(name, cpuPercent, (long)(Math.Max(0, ramBytes) / (1024 * 1024))));
+                var usage = new ProcessUsage(name, cpuPercent, (long)(Math.Max(0, ramBytes) / (1024 * 1024)));
+                processes.Add(usage);
+                load.Add((row.Value, usage));
             }
-            top = processes.OrderByDescending(p => p.CpuPercent).Take(4).ToArray();
+            // Ranked before rounding: on a quiet PC every process rounds to 0 %, and the first one listed won.
+            top = load.OrderByDescending(p => p.Cpu).Take(4).Select(p => p.Process).ToArray();
             var store = processes.FirstOrDefault(p => p.Name == MemoryCompression);
             compressedMb = store != null ? store.RamMb : -1;
             topRam = processes.Where(p => p.Name != MemoryCompression).OrderByDescending(p => p.RamMb).FirstOrDefault();

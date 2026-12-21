@@ -409,8 +409,7 @@ function updateDOM(stats) {
     }
     if (cpuTopProcSub) {
         const top = (stats.topProcesses && stats.topProcesses.length > 0) ? stats.topProcesses[0] : null;
-        const logical = Math.max(1, Number(stats.cpu.logical) || 1);
-        const pct = top ? Math.min(99, Math.round((Number(top.PercentProcessorTime) || 0) / logical)) : 0;
+        const pct = top ? Math.min(99, Math.round(Number(top.CpuPercent) || 0)) : 0;
         setTopProcess(cpuTopProcSub, top && top.Name ? { name: top.Name } : null, `${pct} %`);
     }
 
@@ -635,6 +634,7 @@ function updateDOM(stats) {
         // page faults labelled "RAM activity", 37 % next to a 61 % ring).
         telemetryNodes.ram.value = ramLoad.value;
         telemetryNodes.ram.stale = ramLoad.stale;
+        telemetryNodes.ram.activity = memoryActivity(Number(stats.ram.usedMb) / 1024, usableRamGb);
 
         telemetryNodes.gpu.value = gpuLoad.value;
         telemetryNodes.gpu.stale = gpuLoad.stale;
@@ -681,6 +681,9 @@ function updateDOM(stats) {
     const now = performance.now();
     let spawnedPacket = false;
     let mapValueChanged = false;
+    // A figure that changes is drawn even when its node has no activity (memory in use at rest).
+    const shown = telemetryNodeList.map(node => node.visible === false ? "" : `${node.value}|${node.stale}`).join();
+    if (shown !== lastTelemetryNodesShown) { lastTelemetryNodesShown = shown; mapValueChanged = true; }
     Object.keys(telemetryNodes).forEach(key => {
         if (key === "npu") return;
         const node = telemetryNodes[key];
@@ -718,6 +721,16 @@ function updateDOM(stats) {
     } else if (mapValueChanged) {
         wakeCanvas();
     }
+}
+
+// Activity of the RAM node: how much the memory in use moves, not how full it is. A stable memory is at rest, whatever
+// its level; 0.5 % of the memory gained or freed between two samples starts the node, 5 % is full speed.
+let lastMemoryUsedGb = null;
+function memoryActivity(usedGb, usableGb) {
+    if (!(usedGb >= 0) || !(usableGb > 0)) return 0;
+    const change = lastMemoryUsedGb === null ? 0 : Math.abs(usedGb - lastMemoryUsedGb) / usableGb * 100;
+    lastMemoryUsedGb = usedGb;
+    return change < 0.5 ? 0 : Math.min(100, Math.round(change * 20));
 }
 
 function updatePowerPlanButtons(stats) {
@@ -961,6 +974,13 @@ function clearPowerPlanPending() {
 // a sensor that never produced a value shows "—".
 function setSensorMetric(element, label, value, unit, stats, source, key) {
     const state = NexusTelemetry.sensorState(stats, source);
+    // A discrete GPU Windows put to sleep (hybrid laptop at rest): said as such, not as a fault.
+    if (state === 'asleep') {
+        setSubMetric(element, label, t('state.asleep'));
+        element.classList.remove('sensor-unavailable');
+        element.title = t('sensor.asleep');
+        return { value: null, stale: false };
+    }
     const reading = lastValues.take(key, value, state === 'fresh');
     const usable = reading.value !== null && !reading.stale;
     setSubMetric(element, label, reading.value !== null ? `${num(reading.value)} ${unit}` : '—');

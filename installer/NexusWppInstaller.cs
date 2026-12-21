@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
@@ -14,6 +16,7 @@ using System.Security.Principal;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
 
 [assembly: AssemblyTitle("NexusWpp Installer")]
 [assembly: AssemblyProduct("NexusWpp")]
@@ -33,6 +36,13 @@ namespace NexusWppInstaller
         internal const string ProductVersion = NexusWpp.ReleaseVersion.Value;
         private const string Publisher = "JULIENPIRON.FR";
         private const string UninstallKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\NexusWpp";
+        private const string StorePackagePrefix = "julienpiron.fr.NexusWpp_";
+
+        // Texts shown to the user: French on a French Windows, English everywhere else. The log stays in English.
+        internal static string T(string english, string french)
+        {
+            return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr" ? french : english;
+        }
 
         [STAThread]
         private static int Main(string[] args)
@@ -46,9 +56,13 @@ namespace NexusWppInstaller
 
             if (!IsAdministrator())
             {
-                Show(silent, "NexusWpp installer must be run as administrator.");
+                Show(silent, T("The NexusWpp installer must be run as administrator.", "L'installateur NexusWpp doit être lancé en tant qu'administrateur."));
                 return 1;
             }
+
+            // This executable is copied into the install folder and run elevated from there later: without delete
+            // sharing, no other program can rename it and put its own file in its place meanwhile.
+            using FileStream self = new FileStream(SelfPath, FileMode.Open, FileAccess.Read, FileShare.Read);
 
             if (!silent)
             {
@@ -59,19 +73,17 @@ namespace NexusWppInstaller
             {
                 if (uninstall)
                 {
-                    Uninstall(new NullProgressReporter());
+                    if (Uninstall(new NullProgressReporter())) ScheduleInstallDirectoryRemoval();
                     return 0;
                 }
 
-                bool launched = Install(new NullProgressReporter());
-                Show(silent, ProductName + " " + ProductVersion + (launched ? " is installed and running." : " is installed and will start at the next sign-in."));
+                Install(new NullProgressReporter());
                 return 0;
             }
             catch (Exception ex)
             {
-                Log("Installation failed: " + ex);
                 // /silent never blocks on a dialog: the exit code and the log report the failure.
-                Show(silent, "NexusWpp installation failed:\r\n\r\n" + ex.Message + "\r\n\r\nLog: " + LogPath);
+                Log((uninstall ? "Uninstall" : "Installation") + " failed: " + ex);
                 return 1;
             }
         }
@@ -79,12 +91,16 @@ namespace NexusWppInstaller
         private static string CompletionMessage(bool launched)
         {
             return launched
-                ? "NexusWpp " + ProductVersion + " est installe et lance."
-                : "NexusWpp " + ProductVersion + " est installe. Il demarrera a la prochaine ouverture de session.";
+                ? T("NexusWpp " + ProductVersion + " is installed and running.",
+                    "NexusWpp " + ProductVersion + " est installé et lancé.")
+                : T("NexusWpp " + ProductVersion + " is installed. It will start at the next sign-in.",
+                    "NexusWpp " + ProductVersion + " est installé. Il démarrera à la prochaine ouverture de session.");
         }
 
         private static int RunWithProgressWindow(bool uninstall)
         {
+            bool removeInstallDir = false;
+            int exitCode;
             using (InstallerProgressForm form = new InstallerProgressForm(uninstall))
             {
                 form.Shown += delegate
@@ -95,8 +111,8 @@ namespace NexusWppInstaller
                         {
                             if (uninstall)
                             {
-                                Uninstall(form);
-                                form.Complete(true, "NexusWpp " + ProductVersion + " a ete desinstalle.", 0);
+                                removeInstallDir = Uninstall(form);
+                                form.Complete(true, T("NexusWpp " + ProductVersion + " has been uninstalled.", "NexusWpp " + ProductVersion + " a été désinstallé."), 0);
                             }
                             else
                             {
@@ -107,102 +123,106 @@ namespace NexusWppInstaller
                         catch (Exception ex)
                         {
                             Log((uninstall ? "Uninstall" : "Installation") + " failed: " + ex);
-                            form.Complete(false, ex.Message + "\r\n\r\nLog: " + LogPath, 1);
+                            form.Complete(false, ex.Message + "\r\n\r\n" + T("Log: ", "Journal : ") + LogPath, 1);
                         }
                     });
                 };
 
                 Application.Run(form);
-                return form.ExitCode;
+                exitCode = form.ExitCode;
             }
+            // Only once the window is closed, however long it stayed open: the removal retries for a minute, and
+            // this executable stays locked until the process exits. Still false when the uninstall failed.
+            if (removeInstallDir) ScheduleInstallDirectoryRemoval();
+            return exitCode;
         }
 
         private static bool Install(IProgressReporter progress)
         {
-            Log("Starting NexusWpp " + ProductVersion + " installation.");
-            progress.Report(5, "Preparation de l'installation " + ProductVersion + "...");
+            try { return InstallFiles(progress); }
+            catch
+            {
+                // The previous version was stopped first: when it is still whole, it comes back at once.
+                if (File.Exists(Path.Combine(InstallDir, "nexuswpp.exe")) && FindUntrustedItem(InstallDir) == null) StartWallpaper();
+                throw;
+            }
+        }
 
-            progress.Report(12, "Arret de l'ancienne version...");
-            StopRunningWallpaper();
+        private static bool InstallFiles(IProgressReporter progress)
+        {
+            Log("Starting NexusWpp " + ProductVersion + " installation.");
+            progress.Report(5, T("Preparing the installation of " + ProductVersion + "...", "Préparation de l'installation " + ProductVersion + "..."));
+
+            progress.Report(12, T("Stopping the previous version...", "Arrêt de l'ancienne version..."));
+            StopRunningWallpaper(false);
             PrepareInstallDir();
 
-            progress.Report(24, "Verification du runtime WebView2...");
+            progress.Report(24, T("Checking the WebView2 runtime...", "Vérification du runtime WebView2..."));
             if (!IsWebView2RuntimeInstalled())
             {
-                progress.Report(30, "Installation du runtime WebView2 Microsoft...");
+                progress.Report(30, T("Installing the Microsoft WebView2 runtime...", "Installation du runtime WebView2 de Microsoft..."));
                 InstallWebView2Runtime();
             }
 
-            progress.Report(48, "Copie des fichiers NexusWpp...");
+            progress.Report(48, T("Copying the NexusWpp files...", "Copie des fichiers de NexusWpp..."));
             ExtractPayload();
+            PersistInstallerForUninstall();
             VerifyInstallDirSecurity();
 
-            progress.Report(64, "Configuration du demarrage Windows...");
+            progress.Report(64, T("Setting up Windows startup...", "Configuration du démarrage de Windows..."));
             RegisterStartup();
 
-            progress.Report(78, "Ajout au menu Demarrer...");
+            progress.Report(78, T("Adding to the Start menu...", "Ajout au menu Démarrer..."));
             RegisterStartMenuShortcut();
 
-            progress.Report(86, "Enregistrement de la desinstallation...");
+            progress.Report(86, T("Registering the uninstaller...", "Enregistrement de la désinstallation..."));
             RegisterUninstallEntry();
-            PersistInstallerForUninstall();
 
-            progress.Report(94, "Lancement du fond d'ecran...");
+            progress.Report(94, T("Starting the wallpaper...", "Lancement du fond d'écran..."));
             bool launched = StartWallpaper();
 
-            progress.Report(100, "Installation terminee.");
+            progress.Report(100, T("Installation complete.", "Installation terminée."));
             Log("NexusWpp " + ProductVersion + " installation completed" + (launched ? "." : "; it starts at the next sign-in."));
             return launched;
         }
 
-        private static void Uninstall(IProgressReporter progress)
+        // True when this executable runs from the install folder, which the caller then removes when the process ends.
+        private static bool Uninstall(IProgressReporter progress)
         {
-            installDirReady = IsTrustedInstallDir();
+            installDirReady = FindUntrustedItem(InstallDir) == null;
             Log("Starting NexusWpp " + ProductVersion + " uninstall.");
-            progress.Report(10, "Arret de NexusWpp...");
-            StopRunningWallpaper();
+            progress.Report(10, T("Stopping NexusWpp...", "Arrêt de NexusWpp..."));
+            StopRunningWallpaper(true);
             // Explorer may keep the last frame of the wallpaper window: repaint the user's own wallpaper.
             RepaintUserWallpaper();
-            progress.Report(25, "Suppression des donnees utilisateur...");
+            progress.Report(25, T("Removing the user data...", "Suppression des données utilisateur..."));
             RemoveInteractiveUserData();
-            progress.Report(35, "Nettoyage du demarrage Windows...");
+            progress.Report(35, T("Cleaning up Windows startup...", "Nettoyage du démarrage de Windows..."));
             CleanupStartupEntries();
-            progress.Report(55, "Suppression du menu Demarrer...");
+            progress.Report(55, T("Removing the Start menu shortcut...", "Suppression du menu Démarrer..."));
             RemoveStartMenuShortcut();
-            progress.Report(70, "Suppression de l'entree Applications installees...");
+            progress.Report(70, T("Removing the files...", "Suppression des fichiers..."));
+            bool runsFromInstallDir = IsInside(InstallDir, SelfPath);
+            if (!runsFromInstallDir && Directory.Exists(InstallDir))
+            {
+                bool trusted = installDirReady;
+                installDirReady = false; // the log folder is going away
+                if (trusted) RemoveDirectoryTree(InstallDir);
+                else SetAsideInstallDir();
+            }
+
+            // Last: when the files could not be removed, the entry is still there to try again.
+            progress.Report(84, T("Removing the Installed apps entry...", "Suppression de l'entrée Applications installées..."));
             RemoveUninstallEntry();
 
-            string self = SelfPath;
-            string installFullPath = Path.GetFullPath(InstallDir);
-            string selfFullPath = Path.GetFullPath(self);
-            progress.Report(84, "Suppression des fichiers...");
-            if (selfFullPath.StartsWith(installFullPath, StringComparison.OrdinalIgnoreCase))
-            {
-                ScheduleInstallDirectoryRemoval();
-            }
-            else if (Directory.Exists(InstallDir))
-            {
-                installDirReady = false; // the log folder is going away
-                if ((File.GetAttributes(InstallDir) & FileAttributes.ReparsePoint) != 0)
-                {
-                    // Never follow a link planted in place of the folder: remove the link only.
-                    Directory.Delete(InstallDir, false);
-                    Log("Install directory was a link: only the link was removed.");
-                }
-                else
-                {
-                    // Recursive delete removes inner links without following them.
-                    Directory.Delete(InstallDir, true);
-                }
-            }
-
-            progress.Report(100, "Desinstallation terminee.");
+            progress.Report(100, T("Uninstall complete.", "Désinstallation terminée."));
+            return runsFromInstallDir;
         }
 
         // Path of this installer (Environment.ProcessPath is null only for a process without an executable file).
         private static string SelfPath
         {
-            get { return Environment.ProcessPath ?? throw new InvalidOperationException("The installer path is unknown."); }
+            get { return Environment.ProcessPath ?? throw new InvalidOperationException(T("The installer path is unknown.", "Le chemin de l'installateur est inconnu.")); }
         }
 
         private static bool HasArg(string[] args, string value)
@@ -221,30 +241,127 @@ namespace NexusWppInstaller
             return principal.IsInRole(WindowsBuiltInRole.Administrator);
         }
 
-        private static void StopRunningWallpaper()
+        private const string WebView2ProcessName = "msedgewebview2";
+
+        // Path is null when Windows refuses to give it (the process is then never taken for the installed copy).
+        private readonly record struct RunningProcess(int Id, int ParentId, string Name, int SessionId, string? Path, DateTime Started);
+
+        private static void StopRunningWallpaper(bool uninstall)
         {
-            KillProcessesByName("nexuswpp");
-            KillProcessesByName("DesktopHtmlHost");
-            KillOwnedWebView2Processes();
+            // Another user's process only gives its path, and only accepts to be stopped, with the debug privilege.
+            try { Process.EnterDebugMode(); }
+            catch (Exception ex) { Log("Debug privilege unavailable: " + ex.Message); }
+            try
+            {
+                foreach (RunningProcess target in SelectProcessesToStop(SnapshotWallpaperProcesses(), GetCurrentSession(), uninstall))
+                {
+                    try
+                    {
+                        using (Process process = Process.GetProcessById(target.Id))
+                        {
+                            // Same start time: Windows has not given the number to another process since the snapshot.
+                            if (process.StartTime != target.Started) continue;
+                            process.Kill();
+                            process.WaitForExit(3000);
+                        }
+                    }
+                    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { } // already gone
+                    catch (Exception ex) { Log(target.Name + " (" + target.Id.ToString(CultureInfo.InvariantCulture) + ") not stopped: " + ex.Message); }
+                }
+            }
+            finally
+            {
+                try { Process.LeaveDebugMode(); } catch { }
+            }
             Thread.Sleep(500);
         }
 
-        private static void KillProcessesByName(string name)
+        // The Microsoft Store copy has the same executable name. Uninstalling stops only what runs from the install
+        // folder. Installing also stops any copy of this session, the Store one included: the Local\NexusWppDesktopHost
+        // mutex allows one wallpaper per session, so the new version would exit at once next to a running copy. Copies
+        // of other sessions are left alone unless they run from the folder whose files are replaced.
+        // WebView2 processes are taken only as descendants of a selected host, never by name or command line.
+        private static List<RunningProcess> SelectProcessesToStop(IReadOnlyCollection<RunningProcess> processes, int session, bool uninstall)
         {
-            Process[] processes = Process.GetProcessesByName(name);
-            for (int i = 0; i < processes.Length; i++)
+            var selected = new List<RunningProcess>();
+            foreach (RunningProcess process in processes)
             {
-                try
+                if (process.Name == WebView2ProcessName) continue;
+                if (IsInside(InstallDir, process.Path) || (!uninstall && process.SessionId == session)) selected.Add(process);
+            }
+            for (int i = 0; i < selected.Count; i++)
+            {
+                RunningProcess parent = selected[i];
+                foreach (RunningProcess process in processes)
                 {
-                    processes[i].Kill();
-                    processes[i].WaitForExit(3000);
-                }
-                catch { }
-                finally
-                {
-                    processes[i].Dispose();
+                    // A child older than its "parent" belongs to an earlier process that had the same number.
+                    if (process.Name == WebView2ProcessName && process.ParentId == parent.Id && process.Started >= parent.Started &&
+                        !selected.Contains(process))
+                    {
+                        selected.Add(process);
+                    }
                 }
             }
+            return selected;
+        }
+
+        private static List<RunningProcess> SnapshotWallpaperProcesses()
+        {
+            Dictionary<int, int> webView2Parents = GetWebView2ParentIds();
+            var snapshot = new List<RunningProcess>();
+            foreach (string name in new[] { "nexuswpp", "DesktopHtmlHost", WebView2ProcessName })
+            {
+                foreach (Process process in Process.GetProcessesByName(name))
+                {
+                    using (process)
+                    {
+                        try
+                        {
+                            string? path = null;
+                            if (name != WebView2ProcessName)
+                            {
+                                try { path = process.MainModule?.FileName; }
+                                catch (Exception ex) { Log("Path of " + name + " unavailable: " + ex.Message); }
+                            }
+                            snapshot.Add(new RunningProcess(process.Id, webView2Parents.GetValueOrDefault(process.Id), name, process.SessionId, path, process.StartTime));
+                        }
+                        catch (Exception ex) { Log(name + " skipped: " + ex.Message); }
+                    }
+                }
+            }
+            return snapshot;
+        }
+
+        // Best effort: without this list the WebView2 processes still end by themselves after their host.
+        private static Dictionary<int, int> GetWebView2ParentIds()
+        {
+            var parents = new Dictionary<int, int>();
+            try
+            {
+                using (var searcher = new ManagementObjectSearcher("SELECT ProcessId, ParentProcessId FROM Win32_Process WHERE Name = '" + WebView2ProcessName + ".exe'"))
+                {
+                    foreach (ManagementObject item in searcher.Get())
+                    {
+                        parents[Convert.ToInt32(item["ProcessId"], CultureInfo.InvariantCulture)] = Convert.ToInt32(item["ParentProcessId"], CultureInfo.InvariantCulture);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("WebView2 process lookup failed: " + ex.Message);
+            }
+            return parents;
+        }
+
+        private static int GetCurrentSession()
+        {
+            using (Process current = Process.GetCurrentProcess()) return current.SessionId;
+        }
+
+        // The separator keeps a sibling such as C:\nexuswpp-x out of the folder.
+        private static bool IsInside(string folder, string? path)
+        {
+            return path != null && Path.GetFullPath(path).StartsWith(Path.GetFullPath(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
         }
 
         private static readonly SecurityIdentifier AdministratorsSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
@@ -253,12 +370,12 @@ namespace NexusWppInstaller
         // C:\ grants "Modify" to Authenticated Users and children inherit it. The folder
         // holds an exe run at every logon (HKLM Run) and the elevated uninstaller, so only
         // administrators and SYSTEM may write to it, and it is owned by Administrators.
-        private static DirectorySecurity BuildInstallDirSecurity()
+        private static FileSystemSecurity BuildSecurity(bool directory)
         {
-            var security = new DirectorySecurity();
+            FileSystemSecurity security = directory ? new DirectorySecurity() : new FileSecurity();
             security.SetOwner(AdministratorsSid);
             security.SetAccessRuleProtection(true, false);
-            const InheritanceFlags inherit = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+            InheritanceFlags inherit = directory ? InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit : InheritanceFlags.None;
             security.AddAccessRule(new FileSystemAccessRule(AdministratorsSid,
                 FileSystemRights.FullControl, inherit, PropagationFlags.None, AccessControlType.Allow));
             security.AddAccessRule(new FileSystemAccessRule(SystemSid,
@@ -268,50 +385,99 @@ namespace NexusWppInstaller
             return security;
         }
 
-        private static bool IsTrustedOwner(FileSystemSecurity security)
+        // Sets the owner and the ACL of one item through a handle that never follows a link. Nothing propagates to
+        // the children, unlike SetAccessControl, which walks the tree by path.
+        private static void SecureItem(string path, bool directory)
         {
-            var owner = security.GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
-            // The administrator running this elevated installer may also own files it created
-            // (depends on the "default owner" policy); a standard user cannot plant those.
-            return owner != null && (owner.Equals(AdministratorsSid) || owner.Equals(SystemSid) ||
-                (WindowsIdentity.GetCurrent().User is SecurityIdentifier user && owner.Equals(user)));
+            const uint READ_CONTROL = 0x20000, WRITE_DAC = 0x40000, WRITE_OWNER = 0x80000, FILE_READ_ATTRIBUTES = 0x80;
+            const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000, FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000;
+            const uint OWNER_SECURITY_INFORMATION = 1, DACL_SECURITY_INFORMATION = 4;
+            using (SafeFileHandle handle = CreateFile(path, READ_CONTROL | WRITE_DAC | WRITE_OWNER | FILE_READ_ATTRIBUTES,
+                FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, IntPtr.Zero))
+            {
+                if (handle.IsInvalid) throw SecurityFailure(path, new Win32Exception().Message);
+                FileAttributes attributes = File.GetAttributes(handle);
+                if ((attributes & FileAttributes.ReparsePoint) != 0) throw SecurityFailure(path, T("it is a link", "c'est un lien"));
+                if (directory != ((attributes & FileAttributes.Directory) != 0)) throw SecurityFailure(path, T("unexpected item type", "type d'élément inattendu"));
+                if (!SetKernelObjectSecurity(handle, OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION, BuildSecurity(directory).GetSecurityDescriptorBinaryForm()))
+                {
+                    throw SecurityFailure(path, new Win32Exception().Message);
+                }
+            }
         }
 
-        // True when every item under the install folder is a real file or folder owned by
-        // Administrators or SYSTEM: nothing a standard user could have planted or redirected.
-        private static bool IsTrustedInstallDir()
+        private static InvalidOperationException SecurityFailure(string path, string reason)
+        {
+            return new InvalidOperationException(T("The access rights of " + path + " could not be set: ", "Impossible de définir les droits d'accès de " + path + " : ") + reason);
+        }
+
+        [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+        private static partial SafeFileHandle CreateFile(string name, uint access, FileShare share, IntPtr security, FileMode mode, uint flags, IntPtr template);
+
+        [LibraryImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool SetKernelObjectSecurity(SafeFileHandle handle, uint information, byte[] descriptor);
+
+        // Null when only Administrators and SYSTEM own the item and may write to it; otherwise the reason.
+        // The current user is not accepted as owner: under UAC the user's unelevated programs have the same SID,
+        // so any of them could have planted the item.
+        private static string? DescribeUntrustedSecurity(FileSystemSecurity security)
+        {
+            var owner = security.GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
+            if (owner == null || !IsTrustedSid(owner)) return "is owned by " + (owner?.Value ?? "nobody");
+
+            const FileSystemRights write = FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.Delete |
+                FileSystemRights.DeleteSubdirectoriesAndFiles | FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership |
+                FileSystemRights.WriteAttributes | FileSystemRights.WriteExtendedAttributes |
+                (FileSystemRights)0x50000000; // GENERIC_ALL and GENERIC_WRITE, unmapped in inheritable entries
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                var sid = (SecurityIdentifier)rule.IdentityReference;
+                if (rule.AccessControlType == AccessControlType.Allow && (rule.FileSystemRights & write) != 0 && !IsTrustedSid(sid))
+                {
+                    return "grants write access to " + sid.Value;
+                }
+            }
+            return null;
+        }
+
+        private static bool IsTrustedSid(SecurityIdentifier sid)
+        {
+            return sid.Equals(AdministratorsSid) || sid.Equals(SystemSid);
+        }
+
+        // Null when the folder and every item under it are real files and folders that only Administrators and
+        // SYSTEM own and may write to: nothing planted or redirected. Otherwise the first problem found.
+        private static string? FindUntrustedItem(string root)
         {
             try
             {
-                var root = new DirectoryInfo(InstallDir);
-                if (!root.Exists || (root.Attributes & FileAttributes.ReparsePoint) != 0) return false;
-                if (!IsTrustedOwner(root.GetAccessControl(AccessControlSections.Owner))) return false;
-                var pending = new System.Collections.Generic.Stack<DirectoryInfo>();
-                pending.Push(root);
-                while (pending.Count > 0)
+                var pending = new Stack<FileSystemInfo>();
+                pending.Push(new DirectoryInfo(root));
+                while (pending.TryPop(out FileSystemInfo? item))
                 {
-                    foreach (FileSystemInfo item in pending.Pop().EnumerateFileSystemInfos())
-                    {
-                        if ((item.Attributes & FileAttributes.ReparsePoint) != 0) return false;
-                        var directory = item as DirectoryInfo;
-                        FileSystemSecurity security = directory != null
-                            ? (FileSystemSecurity)directory.GetAccessControl(AccessControlSections.Owner)
-                            : ((FileInfo)item).GetAccessControl(AccessControlSections.Owner);
-                        if (!IsTrustedOwner(security)) return false;
-                        if (directory != null) pending.Push(directory);
-                    }
+                    if (!item.Exists) return item.FullName + " is missing";
+                    if ((item.Attributes & FileAttributes.ReparsePoint) != 0) return item.FullName + " is a link";
+                    const AccessControlSections sections = AccessControlSections.Owner | AccessControlSections.Access;
+                    var directory = item as DirectoryInfo;
+                    string? problem = DescribeUntrustedSecurity(directory != null
+                        ? directory.GetAccessControl(sections)
+                        : ((FileInfo)item).GetAccessControl(sections));
+                    if (problem != null) return item.FullName + " " + problem;
+                    if (directory == null) continue;
+                    foreach (FileSystemInfo child in directory.EnumerateFileSystemInfos()) pending.Push(child);
                 }
-                return true;
+                return null;
             }
             catch (Exception ex)
             {
-                Log("Install directory check failed: " + ex.Message);
-                return false;
+                return root + " could not be checked: " + ex.Message;
             }
         }
 
-        // Creates C:\nexuswpp with its restricted ACL from the start. A reparse point is refused;
-        // a folder (or content) owned by someone else is removed first, so no planted file survives.
+        // Creates C:\nexuswpp with its restricted ACL from the start. A reparse point is refused; a folder with an
+        // item that someone else owns or may write to is set aside first, so no planted file survives. That includes
+        // an earlier installation owned by the user (Windows policy on the default owner): it is installed again.
         private static void PrepareInstallDir()
         {
             var info = new DirectoryInfo(InstallDir);
@@ -319,88 +485,100 @@ namespace NexusWppInstaller
             {
                 if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
                 {
-                    throw new InvalidOperationException(InstallDir + " is a link (reparse point). Remove it, then run the installer again.");
+                    throw new InvalidOperationException(T(InstallDir + " is a link (reparse point). Remove it, then run the installer again.",
+                        InstallDir + " est un lien (point d'analyse). Supprimez-le, puis relancez l'installateur."));
                 }
                 if (!info.Exists)
                 {
-                    throw new InvalidOperationException(InstallDir + " is a file. Remove it, then run the installer again.");
+                    throw new InvalidOperationException(T(InstallDir + " is a file. Remove it, then run the installer again.",
+                        InstallDir + " est un fichier. Supprimez-le, puis relancez l'installateur."));
                 }
-                if (!IsTrustedInstallDir())
+                string? problem = FindUntrustedItem(InstallDir);
+                if (problem != null)
                 {
-                    string self = Path.GetFullPath(SelfPath);
-                    if (self.StartsWith(Path.GetFullPath(InstallDir) + "\\", StringComparison.OrdinalIgnoreCase))
+                    if (IsInside(InstallDir, SelfPath))
                     {
-                        throw new InvalidOperationException(InstallDir + " is not owned by administrators. Run the installer from another folder.");
+                        throw new InvalidOperationException(T(InstallDir + " is not reserved for administrators. Run the installer from another folder.",
+                            InstallDir + " n'est pas réservé aux administrateurs. Lancez l'installateur depuis un autre dossier."));
                     }
-                    Log("Install directory has a foreign owner or a link inside: removing it before installation.");
-                    Directory.Delete(InstallDir, true);
+                    Log("Install directory not trusted (" + problem + "): setting it aside before installation.");
+                    SetAsideInstallDir();
                 }
             }
 
-            if (!Directory.Exists(InstallDir))
-            {
-                BuildInstallDirSecurity().CreateDirectory(InstallDir);
-            }
-            else
-            {
-                new DirectoryInfo(InstallDir).SetAccessControl(BuildInstallDirSecurity());
-            }
+            if (!Directory.Exists(InstallDir)) ((DirectorySecurity)BuildSecurity(true)).CreateDirectory(InstallDir);
+            // Someone else may have created the folder just before: checked before anything is changed, while it still
+            // shows its owner. Securing it first would accept it, with the handles its owner keeps open.
+            string? planted = FindUntrustedItem(InstallDir);
+            if (planted != null) throw SecurityFailure(InstallDir, planted);
+            SecureItem(InstallDir, true);
+            VerifyInstallDirSecurity();
 
             installDirReady = true;
             Log("Install directory owned by Administrators, ACL restricted to administrators and SYSTEM.");
+            // The log is the one file written after the final verification: it gets its owner now.
+            string log = LogPath;
+            if (File.Exists(log)) SecureItem(log, false);
         }
 
-        private static void VerifyInstallDirSecurity()
+        // Subfolder of the install folder, with the same owner and ACL as the root.
+        private static void CreateSecureDirectory(string path)
         {
-            DirectorySecurity security = new DirectoryInfo(InstallDir).GetAccessControl();
-            if (!IsTrustedInstallDir() || !security.AreAccessRulesProtected)
-            {
-                throw new InvalidOperationException("The security of " + InstallDir + " could not be verified after installation.");
-            }
-            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
-            {
-                var sid = (SecurityIdentifier)rule.IdentityReference;
-                const FileSystemRights write = FileSystemRights.WriteData | FileSystemRights.AppendData | FileSystemRights.Delete |
-                    FileSystemRights.ChangePermissions | FileSystemRights.TakeOwnership | FileSystemRights.WriteAttributes;
-                if (rule.AccessControlType == AccessControlType.Allow && (rule.FileSystemRights & write) != 0 &&
-                    !sid.Equals(AdministratorsSid) && !sid.Equals(SystemSid))
-                {
-                    throw new InvalidOperationException(InstallDir + " grants write access to " + sid.Value + ".");
-                }
-            }
-            Log("Install directory owner and ACL verified.");
+            if (!IsInside(InstallDir, path)) return; // the root is ready
+            string? parent = Path.GetDirectoryName(path);
+            if (parent != null) CreateSecureDirectory(parent);
+            Directory.CreateDirectory(path);
+            SecureItem(path, true);
         }
 
-        private static void KillOwnedWebView2Processes()
+        // A folder others may write to is never deleted with administrator rights: they could swap a subfolder for a link
+        // during the deletion and have files elsewhere deleted. It is renamed, which leaves it whole when a program still
+        // uses it, then deleted as the signed-in user, who gets no more rights than his own.
+        private static void SetAsideInstallDir()
         {
+            string aside = InstallDir + ".old-" + Guid.NewGuid().ToString("N");
+            try { Directory.Move(InstallDir, aside); }
+            catch (IOException ex)
+            {
+                throw new InvalidOperationException(T(InstallDir + " is in use by another program. Close it, then try again. ",
+                    InstallDir + " est utilisé par un autre programme. Fermez-le, puis réessayez. ") + ex.Message, ex);
+            }
             try
             {
-                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher("SELECT ProcessId, CommandLine FROM Win32_Process WHERE Name = 'msedgewebview2.exe'"))
-                {
-                    foreach (ManagementObject item in searcher.Get())
-                    {
-                        string? commandLine = Convert.ToString(item["CommandLine"], CultureInfo.InvariantCulture);
-                        if (commandLine == null) continue;
-                        if (commandLine.IndexOf("--webview-exe-name=nexuswpp.exe", StringComparison.OrdinalIgnoreCase) < 0 &&
-                            commandLine.IndexOf("\\nexuswpp\\EBWebView", StringComparison.OrdinalIgnoreCase) < 0)
-                        {
-                            continue;
-                        }
-
-                        int pid = Convert.ToInt32(item["ProcessId"], CultureInfo.InvariantCulture);
-                        try
-                        {
-                            using (Process process = Process.GetProcessById(pid))
-                            {
-                                process.Kill();
-                                process.WaitForExit(3000);
-                            }
-                        }
-                        catch { }
-                    }
-                }
+                UnelevatedShell.Execute(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                    "/d /c rmdir /s /q \"" + aside + "\"", Environment.SystemDirectory, UnelevatedShell.SW_HIDE);
             }
-            catch { }
+            catch (Exception ex) { Log(aside + " kept (desktop shell unavailable): " + ex.Message); }
+        }
+
+        // Deletes a folder only administrators may write to (checked by the caller); links are removed, not followed.
+        private static void RemoveDirectoryTree(string root)
+        {
+            if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            {
+                Directory.Delete(root, false);
+                Log(root + " was a link: only the link was removed.");
+                return;
+            }
+
+            Directory.Delete(root, true);
+        }
+
+        // Runs before anything is launched from the folder: every item is checked, not only the root.
+        private static void VerifyInstallDirSecurity()
+        {
+            string? problem = FindUntrustedItem(InstallDir);
+            if (problem == null && !new DirectoryInfo(InstallDir).GetAccessControl(AccessControlSections.Access).AreAccessRulesProtected)
+            {
+                problem = InstallDir + " inherits access rights";
+            }
+            if (problem != null)
+            {
+                Log("Install directory check failed: " + problem);
+                throw new InvalidOperationException(T("The security of " + InstallDir + " could not be verified.",
+                    "La sécurité de " + InstallDir + " n'a pas pu être vérifiée."));
+            }
+            Log("Install directory owners and ACLs verified.");
         }
 
         private static bool IsWebView2RuntimeInstalled()
@@ -443,8 +621,8 @@ namespace NexusWppInstaller
             // Downloaded inside the administrators-only install folder (not %TEMP%), so no
             // standard user can swap the file between the signature check and its launch.
             string downloadDir = Path.Combine(InstallDir, "webview2-setup");
-            if (Directory.Exists(downloadDir)) Directory.Delete(downloadDir, true);
-            Directory.CreateDirectory(downloadDir);
+            if (Directory.Exists(downloadDir)) RemoveDirectoryTree(downloadDir);
+            CreateSecureDirectory(downloadDir);
             string bootstrapper = Path.Combine(downloadDir, "MicrosoftEdgeWebview2Setup.exe");
             try
             {
@@ -453,11 +631,14 @@ namespace NexusWppInstaller
                 {
                     File.WriteAllBytes(bootstrapper, client.GetByteArrayAsync(WebView2BootstrapperUrl).GetAwaiter().GetResult());
                 }
+                SecureItem(bootstrapper, false);
+                VerifyInstallDirSecurity();
 
                 string signer;
                 if (!IsSignedByMicrosoft(bootstrapper, out signer))
                 {
-                    throw new InvalidOperationException("The downloaded WebView2 installer is not validly signed by Microsoft (" + signer + "). It was not run.");
+                    throw new InvalidOperationException(T("The downloaded WebView2 installer is not validly signed by Microsoft (" + signer + "). It was not run.",
+                        "L'installateur WebView2 téléchargé n'a pas de signature Microsoft valide (" + signer + "). Il n'a pas été lancé."));
                 }
                 Log("WebView2 bootstrapper signature verified: " + signer);
 
@@ -465,12 +646,13 @@ namespace NexusWppInstaller
                 psi.FileName = bootstrapper;
                 psi.Arguments = "/silent /install";
                 psi.UseShellExecute = false;
-                using (Process process = Process.Start(psi) ?? throw new InvalidOperationException("The WebView2 Runtime installer did not start."))
+                using (Process process = Process.Start(psi) ?? throw new InvalidOperationException(T("The WebView2 runtime installer did not start.", "L'installateur du runtime WebView2 n'a pas démarré.")))
                 {
                     process.WaitForExit();
                     if (process.ExitCode != 0 && process.ExitCode != 1638)
                     {
-                        throw new InvalidOperationException("WebView2 Runtime installer failed with exit code " + process.ExitCode + ".");
+                        throw new InvalidOperationException(T("The WebView2 runtime installer failed with exit code " + process.ExitCode + ".",
+                            "L'installateur du runtime WebView2 a échoué avec le code " + process.ExitCode + "."));
                     }
                 }
             }
@@ -481,7 +663,7 @@ namespace NexusWppInstaller
 
             if (!IsWebView2RuntimeInstalled())
             {
-                throw new InvalidOperationException("WebView2 Runtime was not detected after installation.");
+                throw new InvalidOperationException(T("The WebView2 runtime was not detected after its installation.", "Le runtime WebView2 n'a pas été détecté après son installation."));
             }
         }
 
@@ -494,7 +676,7 @@ namespace NexusWppInstaller
             {
                 if (payload == null)
                 {
-                    throw new InvalidOperationException("Embedded payload not found: " + PayloadResourceName);
+                    throw new InvalidOperationException(T("Embedded payload not found: ", "Contenu intégré introuvable : ") + PayloadResourceName);
                 }
 
                 using (ZipArchive archive = new ZipArchive(payload, ZipArchiveMode.Read))
@@ -503,24 +685,27 @@ namespace NexusWppInstaller
                     {
                         ZipArchiveEntry entry = archive.Entries[i];
                         string targetPath = Path.GetFullPath(Path.Combine(InstallDir, entry.FullName));
-                        // The separator keeps a sibling such as C:\nexuswpp-x out of the install folder.
-                        if (!targetPath.StartsWith(Path.GetFullPath(InstallDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                        string? targetDir = Path.GetDirectoryName(targetPath);
+                        if (!IsInside(InstallDir, targetPath) || targetDir == null)
                         {
-                            throw new InvalidOperationException("Unsafe archive entry: " + entry.FullName);
+                            throw new InvalidOperationException(T("Unsafe archive entry: ", "Entrée d'archive dangereuse : ") + entry.FullName);
                         }
 
                         if (string.IsNullOrEmpty(entry.Name))
                         {
-                            Directory.CreateDirectory(targetPath);
+                            CreateSecureDirectory(targetPath);
                             continue;
                         }
 
-                        Directory.CreateDirectory(Path.GetDirectoryName(targetPath) ?? throw new InvalidOperationException("Unsafe archive entry: " + entry.FullName));
+                        CreateSecureDirectory(targetDir);
+                        // A new file rather than the old one rewritten: an existing hard link would lead the write elsewhere.
+                        File.Delete(targetPath);
                         using (Stream input = entry.Open())
-                        using (FileStream output = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                        using (FileStream output = new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                         {
                             input.CopyTo(output);
                         }
+                        SecureItem(targetPath, false);
                     }
                 }
             }
@@ -535,7 +720,7 @@ namespace NexusWppInstaller
 
             using (RegistryKey? run = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", true))
             {
-                if (run == null) throw new InvalidOperationException("Unable to open HKLM Run key.");
+                if (run == null) throw new InvalidOperationException(T("Unable to open the HKLM Run key.", "Impossible d'ouvrir la clé HKLM Run."));
                 run.SetValue("NexusWpp", command, RegistryValueKind.String);
             }
 
@@ -614,7 +799,7 @@ namespace NexusWppInstaller
                 Path.Combine(InstallDir, "nexuswpp.exe"),
                 InstallDir,
                 Path.Combine(InstallDir, "icon.ico"),
-                "NexusWpp dynamic desktop wallpaper");
+                T("NexusWpp dynamic desktop wallpaper", "Fond d'écran dynamique NexusWpp"));
 
             Log("Start Menu shortcut registered: " + shortcutPath);
         }
@@ -647,7 +832,7 @@ namespace NexusWppInstaller
         private static void CreateShellShortcut(string shortcutPath, string targetPath, string workingDirectory, string iconPath, string description)
         {
             Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
-            if (shellType == null) throw new InvalidOperationException("WScript.Shell is unavailable.");
+            if (shellType == null) throw new InvalidOperationException(T("WScript.Shell is unavailable.", "WScript.Shell est indisponible."));
 
             object? shell = null;
             object? shortcut = null;
@@ -655,7 +840,7 @@ namespace NexusWppInstaller
             {
                 shell = Activator.CreateInstance(shellType);
                 shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { shortcutPath }, CultureInfo.InvariantCulture)
-                    ?? throw new InvalidOperationException("WScript.Shell did not create the shortcut.");
+                    ?? throw new InvalidOperationException(T("WScript.Shell did not create the shortcut.", "WScript.Shell n'a pas créé le raccourci."));
                 Type shortcutType = shortcut.GetType();
                 shortcutType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { targetPath }, CultureInfo.InvariantCulture);
                 shortcutType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { workingDirectory }, CultureInfo.InvariantCulture);
@@ -736,8 +921,10 @@ namespace NexusWppInstaller
             string destination = Path.Combine(InstallDir, "NexusWppSetup.exe");
             if (!string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
             {
-                File.Copy(source, destination, true);
+                File.Delete(destination);
+                File.Copy(source, destination, false);
             }
+            SecureItem(destination, false);
         }
 
         private static void ScheduleInstallDirectoryRemoval()
@@ -753,7 +940,10 @@ namespace NexusWppInstaller
             psi.Arguments = cmd;
             psi.CreateNoWindow = true;
             psi.UseShellExecute = false;
-            try { Process.Start(psi); } catch { }
+            // Not the inherited current folder: cmd running inside the install folder would keep it from being removed.
+            psi.WorkingDirectory = Environment.SystemDirectory;
+            try { Process.Start(psi)?.Dispose(); }
+            catch (Exception ex) { Log("Install directory removal not started: " + ex.Message); }
         }
 
         // The installer is elevated: starting the wallpaper directly would give it (and its WebView2
@@ -811,18 +1001,35 @@ namespace NexusWppInstaller
 
         // %LOCALAPPDATA%\NexusWpp of the signed-in user (custom logo, logs, WebView2 cache). It is a
         // user-writable folder, so it is removed by the user's own unelevated shell: an elevated
-        // delete there could be redirected elsewhere through links.
+        // delete there could be redirected elsewhere through links. Kept while the Microsoft Store version is
+        // installed for that user: Windows lets it use the same folder.
         private static void RemoveInteractiveUserData()
         {
             try
             {
+                string? sid = GetInteractiveUserSid();
+                if (sid == null || IsStorePackageInstalled(sid))
+                {
+                    Log(sid == null ? "User data kept: no signed-in user found." : "User data kept: the Microsoft Store version is installed.");
+                    return;
+                }
                 UnelevatedShell.Execute(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
                     "/d /c rmdir /s /q \"%LOCALAPPDATA%\\NexusWpp\"", Environment.SystemDirectory, UnelevatedShell.SW_HIDE);
                 Log("User data removal requested through the desktop shell.");
             }
             catch (Exception ex)
             {
-                Log("User data not removed (desktop shell unavailable): " + ex.Message);
+                Log("User data not removed: " + ex.Message);
+            }
+        }
+
+        // Packages registered for a user, read from that user's hive: the installer may run under another account.
+        private static bool IsStorePackageInstalled(string userSid)
+        {
+            using (RegistryKey? packages = Registry.Users.OpenSubKey(
+                userSid + @"_Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages", false))
+            {
+                return packages != null && Array.Exists(packages.GetSubKeyNames(), name => name.StartsWith(StorePackagePrefix, StringComparison.OrdinalIgnoreCase));
             }
         }
 
@@ -831,7 +1038,7 @@ namespace NexusWppInstaller
         {
             try
             {
-                int session = Process.GetCurrentProcess().SessionId;
+                int session = GetCurrentSession();
                 using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(
                     "SELECT Handle, SessionId FROM Win32_Process WHERE Name = 'explorer.exe' AND SessionId = " + session.ToString(CultureInfo.InvariantCulture)))
                 {
@@ -909,7 +1116,7 @@ namespace NexusWppInstaller
         {
             if (!silent)
             {
-                MessageBox.Show(message, "NexusWpp Installer", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(message, T("NexusWpp Installer", "Installateur NexusWpp"), MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
     }
@@ -1117,6 +1324,7 @@ namespace NexusWppInstaller
         private readonly Panel progressTrack;
         private readonly Panel progressFill;
         private readonly Button closeButton;
+        private readonly bool uninstall;
         private bool completed;
 
         public int ExitCode { get; private set; }
@@ -1124,12 +1332,15 @@ namespace NexusWppInstaller
         public InstallerProgressForm(bool uninstall)
         {
             ExitCode = 1;
+            this.uninstall = uninstall;
             // Layout written at 96 DPI, scaled to the monitor DPI (and again when the dialog changes monitor).
             // Auto-scaling only happens inside a SuspendLayout/ResumeLayout pair.
             SuspendLayout();
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Text = uninstall ? "Desinstallation NexusWpp " + Program.ProductVersion : "Installation NexusWpp " + Program.ProductVersion;
+            Text = uninstall
+                ? Program.T("NexusWpp " + Program.ProductVersion + " uninstall", "Désinstallation NexusWpp " + Program.ProductVersion)
+                : Program.T("NexusWpp " + Program.ProductVersion + " setup", "Installation NexusWpp " + Program.ProductVersion);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -1146,7 +1357,9 @@ namespace NexusWppInstaller
             titleLabel.Top = 24;
             titleLabel.Width = 464;
             titleLabel.Height = 34;
-            titleLabel.Text = uninstall ? "Desinstallation de NexusWpp " + Program.ProductVersion : "Installation de NexusWpp " + Program.ProductVersion;
+            titleLabel.Text = uninstall
+                ? Program.T("Uninstalling NexusWpp " + Program.ProductVersion, "Désinstallation de NexusWpp " + Program.ProductVersion)
+                : Program.T("Installing NexusWpp " + Program.ProductVersion, "Installation de NexusWpp " + Program.ProductVersion);
             titleLabel.Font = new Font("Segoe UI Semibold", 16F, FontStyle.Bold, GraphicsUnit.Point);
             titleLabel.ForeColor = Color.White;
 
@@ -1156,7 +1369,7 @@ namespace NexusWppInstaller
             statusLabel.Top = 72;
             statusLabel.Width = 460;
             statusLabel.Height = 44;
-            statusLabel.Text = "Preparation...";
+            statusLabel.Text = Program.T("Preparing...", "Préparation...");
             statusLabel.ForeColor = Color.FromArgb(210, 220, 230);
 
             progressTrack = new Panel();
@@ -1180,7 +1393,7 @@ namespace NexusWppInstaller
             percentLabel.Top = 150;
             percentLabel.Width = 460;
             percentLabel.Height = 28;
-            percentLabel.Text = "0 %";
+            percentLabel.Text = Program.T("0%", "0 %");
             percentLabel.TextAlign = ContentAlignment.MiddleRight;
             percentLabel.ForeColor = Color.FromArgb(150, 166, 178);
 
@@ -1189,7 +1402,7 @@ namespace NexusWppInstaller
             closeButton.Top = 178;
             closeButton.Width = 120;
             closeButton.Height = 34;
-            closeButton.Text = "Fermer";
+            closeButton.Text = Program.T("Close", "Fermer");
             closeButton.Enabled = false;
             closeButton.FlatStyle = FlatStyle.Flat;
             closeButton.FlatAppearance.BorderColor = Color.FromArgb(80, 94, 108);
@@ -1217,7 +1430,7 @@ namespace NexusWppInstaller
 
             int safePercent = Math.Max(0, Math.Min(100, percent));
             statusLabel.Text = message;
-            percentLabel.Text = safePercent.ToString(CultureInfo.InvariantCulture) + " %";
+            percentLabel.Text = safePercent.ToString(CultureInfo.InvariantCulture) + Program.T("%", " %");
             progressFill.Width = (int)Math.Round(progressTrack.Width * (safePercent / 100.0));
             progressFill.Refresh();
         }
@@ -1236,7 +1449,9 @@ namespace NexusWppInstaller
             ExitCode = exitCode;
             Report(100, message);
             progressFill.BackColor = success ? Color.FromArgb(48, 209, 88) : Color.FromArgb(255, 69, 58);
-            titleLabel.Text = success ? "Termine" : "Erreur d'installation";
+            titleLabel.Text = success ? Program.T("Done", "Terminé")
+                : uninstall ? Program.T("Uninstall failed", "Erreur de désinstallation")
+                : Program.T("Installation failed", "Erreur d'installation");
             closeButton.Enabled = true;
             closeButton.Focus();
             ControlBox = true;

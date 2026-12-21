@@ -10,13 +10,20 @@ namespace DesktopHtmlHost
     internal sealed class NvidiaSample
     {
         internal double? Utilization, Temperature, CoreClock, MemoryClock, PowerWatts, TotalMiB, UsedMiB, FanPercent, MaxCoreClock;
+        internal bool ClockLimited; // the driver holds the clock down: power, temperature or hardware limit
         // NVML utilization is the share of time the GPU is busy at its current clock: an idle card at 210 MHz reads
         // 70 % while it uses a few percent of what it can do. Scaled by current / maximum graphics clock, it reads
         // as a share of the card's capacity, like the CPU gauge (null when a clock is missing).
-        internal static double? CapacityUtilization(double? utilization, double? coreClock, double? maxCoreClock)
+        // The maximum NVML gives is a ceiling no sustained load holds: cards are rated for about 80 % of it (RTX 4080
+        // SUPER 2550 of 3150 MHz, RTX 4090 2520 of 3105, RTX 3080 1710 of 2100), so full speed starts there. A card held
+        // under that by its power or temperature limit gives all it can: its busy time then counts as it is.
+        internal const double RatedShareOfMaxClock = 0.8, IdleShareOfMaxClock = 0.25;
+        internal static double? CapacityUtilization(double? utilization, double? coreClock, double? maxCoreClock, bool clockLimited = false)
         {
             if (!utilization.HasValue || !coreClock.HasValue || !maxCoreClock.HasValue || maxCoreClock.Value <= 0) return null;
-            return Math.Max(0, Math.Min(100, utilization.Value * Math.Min(1, coreClock.Value / maxCoreClock.Value)));
+            double share = coreClock.Value / maxCoreClock.Value;
+            double speed = clockLimited && share >= IdleShareOfMaxClock ? 1 : Math.Min(1, share / RatedShareOfMaxClock);
+            return Math.Max(0, Math.Min(100, utilization.Value * speed));
         }
         internal static double? Number(double? value, double maximum)
         {
@@ -25,13 +32,13 @@ namespace DesktopHtmlHost
         }
         // Validated sample from raw driver readings (null = not supported or failed).
         internal static NvidiaSample? Create(double? utilization, double? temperature, double? coreClock, double? memoryClock,
-            double? powerWatts, double? totalMiB, double? usedMiB, double? fanPercent = null, double? maxCoreClock = null)
+            double? powerWatts, double? totalMiB, double? usedMiB, double? fanPercent = null, double? maxCoreClock = null, bool clockLimited = false)
         {
             var sample = new NvidiaSample {
                 Utilization = Number(utilization, 100), Temperature = Number(temperature, 200),
                 CoreClock = Number(coreClock, 100000), MemoryClock = Number(memoryClock, 100000),
                 PowerWatts = Number(powerWatts, 10000), TotalMiB = Number(totalMiB, 1048576), UsedMiB = Number(usedMiB, 1048576),
-                FanPercent = Number(fanPercent, 100), MaxCoreClock = Number(maxCoreClock, 100000)
+                FanPercent = Number(fanPercent, 100), MaxCoreClock = Number(maxCoreClock, 100000), ClockLimited = clockLimited
             };
             if (sample.TotalMiB.HasValue && sample.UsedMiB > sample.TotalMiB) sample.UsedMiB = null;
             return sample.Utilization.HasValue || sample.Temperature.HasValue || sample.PowerWatts.HasValue
@@ -72,6 +79,11 @@ namespace DesktopHtmlHost
         // Highest clock the GPU can reach (boost included), fixed for a given card and driver.
         [LibraryImport(Library, EntryPoint = "nvmlDeviceGetMaxClockInfo"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static partial int DeviceGetMaxClockInfo(IntPtr device, int clock, out uint mhz);
+        // Why the clocks are not higher (bit mask); this older name is still exported by every driver.
+        [LibraryImport(Library, EntryPoint = "nvmlDeviceGetCurrentClocksThrottleReasons"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static partial int DeviceGetClockReasons(IntPtr device, out ulong reasons);
+        // Power cap, hardware slowdown, software and hardware thermal slowdown, power brake.
+        internal const ulong LimitReasons = 0x4 | 0x8 | 0x20 | 0x40 | 0x80;
         // Speed the driver asks of the first fan, in % of its maximum (0 when the fans are stopped).
         [LibraryImport(Library, EntryPoint = "nvmlDeviceGetFanSpeed"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         internal static partial int DeviceGetFanSpeed(IntPtr device, out uint percent);
@@ -97,7 +109,7 @@ namespace DesktopHtmlHost
         NvidiaSample? sample;
         string status;
         bool? available;
-        bool initialized, memoryV2Unsupported;
+        bool initialized, memoryV2Unsupported, clockReasonsUnsupported;
         IntPtr device, maxClockDevice;
         double? maxCoreClock;
         internal string Status { get { return status == "fresh" && AgeMs > 2 * intervalMs ? "stale" : status; } }
@@ -238,6 +250,11 @@ namespace DesktopHtmlHost
                 maxClockDevice = handle;
                 maxCoreClock = Nvml.DeviceGetMaxClockInfo(handle, Nvml.ClockGraphics, out uint max) == Nvml.Success && max > 0 ? (double)max : null;
             }
+            bool limited = false;
+            if (!clockReasonsUnsupported) {
+                try { limited = Nvml.DeviceGetClockReasons(handle, out ulong reasons) == Nvml.Success && (reasons & Nvml.LimitReasons) != 0; }
+                catch (EntryPointNotFoundException) { clockReasonsUnsupported = true; }
+            }
             double? memoryClock = Nvml.DeviceGetClockInfo(handle, Nvml.ClockMemory, out memory) == Nvml.Success ? memory : (double?)null;
             double? watts = Nvml.DeviceGetPowerUsage(handle, out milliwatts) == Nvml.Success ? milliwatts / 1000.0 : (double?)null;
             // Passive or fanless cards answer "not supported": the slot then stays unavailable.
@@ -255,7 +272,7 @@ namespace DesktopHtmlHost
                 Nvml.Memory info;
                 if (Nvml.DeviceGetMemoryInfo(handle, out info) == Nvml.Success) { totalMiB = info.Total / 1048576.0; usedMiB = Math.Floor(info.Used / 1048576.0); }
             }
-            return NvidiaSample.Create(utilization, celsius, coreClock, memoryClock, watts, totalMiB, usedMiB, fan, maxCoreClock);
+            return NvidiaSample.Create(utilization, celsius, coreClock, memoryClock, watts, totalMiB, usedMiB, fan, maxCoreClock, limited);
         }
     }
 }

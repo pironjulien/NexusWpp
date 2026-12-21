@@ -34,7 +34,7 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 - Fond d'écran animé avec cockpit système en temps réel, derrière les icônes du bureau
 - CPU : charge, fréquence réelle, zone thermique, processus le plus gourmand
-- Cartes NVIDIA : charge, température, puissance, VRAM et fréquence mémoire
+- Cartes NVIDIA : charge, fréquence en direct, température, ventilateurs, consommation et mémoire
 - Puce graphique intégrée et NPU (Intel AI Boost et autres) : charge et mémoire
 - RAM, SSD (activité, espace, débits, temps de réponse) et réseau (débit, type, ping)
 - Pause automatique quand une fenêtre couvre le bureau, reprise instantanée
@@ -50,10 +50,14 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.7.0)
+### Nouveautés de cette version (1.1.8.0)
 
-- Corrigé : le radar revient entier après une mise à jour du pilote graphique ; il pouvait rester réduit et incomplet jusqu'au redémarrage de NexusWpp.
-- Corrigé : la carte NPU s'affiche aussi sur les PC AMD Ryzen AI et Snapdragon, pas seulement avec un NPU Intel.
+- Corrigé : le fond d'écran reste animé pendant une session Bureau à distance, même quand l'écran du PC est éteint.
+- Corrigé : la charge du GPU compte aussi le calcul et la vidéo (IA locale, rendu, encodage), et une carte NVIDIA à fond affiche bien 100 %.
+- Corrigé : « En tête sur 10 min » ne retient plus un programme lancé quelques secondes.
+- Portables : une carte graphique mise en veille par Windows affiche « En veille », plus « Capteurs sans réponse ».
+- Le nœud RAM du radar reste calme quand la mémoire ne change pas.
+- Annuler un arrêt de Windows ne ferme plus NexusWpp ; meilleure détection des NPU, des réseaux virtuels et des cartes retirées.
 
 ---
 
@@ -85,7 +89,7 @@ Privacy: everything is measured locally. No account, no ads, no data collected o
 
 - Animated wallpaper with a real-time system cockpit, behind your desktop icons
 - CPU: load, real clock speed, thermal zone, top process
-- NVIDIA graphics cards: load, temperature, power, VRAM and memory clock
+- NVIDIA graphics cards: load, live clock, temperature, fans, power and memory
 - Integrated GPU and NPU (Intel AI Boost and others): load and memory
 - RAM, SSD (activity, space, throughput, response time) and network (throughput, type, ping)
 - Automatic pause when a window covers the desktop, instant resume
@@ -101,7 +105,11 @@ Privacy: everything is measured locally. No account, no ads, no data collected o
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.7.0)
+### What's new in this version (1.1.8.0)
 
-- Fixed: the radar comes back whole after a graphics driver update; it could stay smaller and incomplete until NexusWpp was restarted.
-- Fixed: the NPU card also shows on AMD Ryzen AI and Snapdragon PCs, not only with an Intel NPU.
+- Fixed: the wallpaper stays live in a Remote Desktop session, even when the PC's own screen is off.
+- Fixed: GPU load also counts compute and video work (local AI, rendering, encoding), and an NVIDIA card at full load reads 100 %.
+- Fixed: "Top over 10 min" no longer names a program that ran for a few seconds.
+- Laptops: a graphics card put to sleep by Windows reads "Asleep" instead of "Sensors not responding".
+- The radar's RAM node stays calm while the memory does not change.
+- Cancelling a Windows shutdown no longer closes NexusWpp; better detection of NPUs, virtual networks and removed cards.

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
@@ -165,43 +166,63 @@ namespace DesktopHtmlHost
         {
             identityDirty = false;
             lastIdentityMs = clock.ElapsedMilliseconds;
-            var counted = new List<Adapter>();
-            string ip = "", ipv6 = "", name = "", type = "none";
-            string? gateway = null;
-            long linkMbps = 0;
-            bool pinnedToGateway = false;
+            var found = new List<Candidate>();
 
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
             {
-                if (ni.OperationalStatus != OperationalStatus.Up || !IsCountedAdapter(ni.NetworkInterfaceType, ni.Description, ni.Name)) continue;
-                counted.Add(new Adapter { Id = ni.Id, PdhInstance = PdhInstanceName(ni.Description) });
-                if (pinnedToGateway) continue;
-
+                // 24 loopback, 131 tunnel: never an identity.
+                if (ni.OperationalStatus != OperationalStatus.Up || (int)ni.NetworkInterfaceType is 24 or 131) continue;
                 var ipProps = ni.GetIPProperties();
                 string? ipv4Gateway = null;
+                bool hasGateway = false;
                 foreach (GatewayIPAddressInformation gw in ipProps.GatewayAddresses)
                 {
-                    if (gw.Address.AddressFamily == AddressFamily.InterNetwork && !gw.Address.Equals(System.Net.IPAddress.Any)) { ipv4Gateway = gw.Address.ToString(); break; }
+                    if (gw.Address.Equals(System.Net.IPAddress.Any) || gw.Address.Equals(System.Net.IPAddress.IPv6Any)) continue;
+                    hasGateway = true;
+                    if (gw.Address.AddressFamily == AddressFamily.InterNetwork) { ipv4Gateway = gw.Address.ToString(); break; }
                 }
                 string? v4 = null, v6 = null;
                 foreach (var addr in ipProps.UnicastAddresses)
                 {
                     if (addr.Address.AddressFamily == AddressFamily.InterNetwork && v4 == null) v4 = addr.Address.ToString();
-                    else if (addr.Address.AddressFamily == AddressFamily.InterNetworkV6 && v6 == null) v6 = addr.Address.ToString();
+                    else if (addr.Address.AddressFamily == AddressFamily.InterNetworkV6 && v6 == null && !addr.Address.IsIPv6LinkLocal) v6 = addr.Address.ToString();
                 }
-                if (v4 == null) continue;
-                // The interface holding the default gateway is the real internet-facing one.
-                if (ip.Length == 0 || ipv4Gateway != null)
-                {
-                    ip = v4; ipv6 = v6 ?? ""; name = ni.Description; gateway = ipv4Gateway;
-                    type = ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211 ? "Wi-Fi" : "Ethernet";
-                    linkMbps = ni.Speed > 0 ? Math.Max(1, ni.Speed / 1000000L) : 0;
-                    pinnedToGateway = ipv4Gateway != null;
-                }
+                found.Add(new Candidate(ni.Id, ni.Description, ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211,
+                    IsCountedAdapter(ni.NetworkInterfaceType, ni.Description, ni.Name), v4, v6, ipv4Gateway, hasGateway,
+                    ni.Speed > 0 ? Math.Max(1, ni.Speed / 1000000L) : 0));
             }
 
-            adapters = counted;
-            Ip = ip; Ipv6 = ipv6; Name = name; Type = type; LinkSpeedMbps = linkMbps; Gateway = gateway;
+            Candidate? link = ChooseIdentity(found, out Candidate? addressed);
+            adapters = found.Where(a => a.Physical || a == link).Select(a => new Adapter { Id = a.Id, PdhInstance = PdhInstanceName(a.Description) }).ToList();
+            Ip = addressed?.Ipv4 ?? addressed?.Ipv6 ?? "";
+            Ipv6 = addressed?.Ipv6 ?? "";
+            Gateway = addressed?.Ipv4Gateway;
+            Name = link?.Description ?? "";
+            Type = link == null ? "none" : link.WiFi ? "Wi-Fi" : "Ethernet";
+            LinkSpeedMbps = link?.LinkMbps ?? 0;
+        }
+
+        // One adapter that is up. Physical: counted in the traffic (IsCountedAdapter).
+        internal sealed record Candidate(string Id, string Description, bool WiFi, bool Physical, string? Ipv4, string? Ipv6,
+            string? Ipv4Gateway, bool HasGateway, long LinkMbps)
+        {
+            internal bool HasAddress { get { return Ipv4 != null || Ipv6 != null; } }
+        }
+
+        // The adapter to name on the card, and the one that holds the address (null: offline). They differ behind a
+        // Hyper-V external switch, which moves the address of the physical card to its virtual adapter; inside a virtual
+        // machine, the only adapter is a virtual one.
+        internal static Candidate? ChooseIdentity(IReadOnlyCollection<Candidate> found, out Candidate? addressed)
+        {
+            // The interface holding the default gateway is the real internet-facing one.
+            addressed = found.FirstOrDefault(a => a.Physical && a.Ipv4 != null && a.Ipv4Gateway != null)
+                ?? found.FirstOrDefault(a => a.Physical && a.HasAddress && a.HasGateway);
+            if (addressed != null) return addressed;
+            // Before a physical card without gateway (a direct link to a NAS): the way out is what counts.
+            addressed = found.FirstOrDefault(a => !a.Physical && a.HasAddress && a.HasGateway);
+            if (addressed != null)
+                return found.Where(a => a.Physical && !a.HasAddress).OrderByDescending(a => a.LinkMbps).FirstOrDefault() ?? addressed;
+            return addressed = found.FirstOrDefault(a => a.Physical && a.Ipv4 != null) ?? found.FirstOrDefault(a => a.Physical && a.HasAddress);
         }
 
         // ---- Wi-Fi signal -------------------------------------------------------------------

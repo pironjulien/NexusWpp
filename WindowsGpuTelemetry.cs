@@ -57,10 +57,20 @@ namespace DesktopHtmlHost
             // Separate engines run concurrently, so retain the busiest, not their sum.
             return Math.Max(BusiestEngine(rows,luid,"Neural"),BusiestEngine(rows,luid,"Compute"));
         }
-        const string EngineUtilization=@"\GPU Engine(*)\Utilization Percentage";
+        // A GPU is as busy as its busiest engine, as in Task Manager: a local AI model, a render or a video encode
+        // loads the Compute or Video engines and leaves 3D at rest.
+        internal static int BusiestGraphicsEngine(IEnumerable<GpuEngineReading> rows,string luid) {
+            return GraphicsKinds.Max(kind=>BusiestEngine(rows,luid,kind));
+        }
+        internal const string EngineUtilization=@"\GPU Engine(*)\Utilization Percentage";
         const string SharedUsage=@"\GPU Adapter Memory(*)\Shared Usage";
         const string DedicatedUsage=@"\GPU Adapter Memory(*)\Dedicated Usage";
-        static readonly string[] GraphicsKinds={"3D","Compute","VideoDecode","VideoEncode"}, NpuKinds={"Neural","Compute"};
+        // "Video": every video engine (decode, encode, processing, and the codec engine that does both on recent AMD GPUs).
+        static readonly string[] GraphicsKinds={"3D","Compute","Video"}, NpuKinds={"Neural","Compute"};
+        static readonly string[] CodecKinds={"VideoCodec","Video Codec","Video_Codec"};
+        internal static int VideoEngine(IEnumerable<GpuEngineReading> rows,string luid,string kind) {
+            return Math.Max(BusiestEngine(rows,luid,kind),CodecKinds.Max(codec=>BusiestEngine(rows,luid,codec)));
+        }
         internal static void AddCounters(PdhQuery perf) {
             perf.Add(EngineUtilization);perf.Add(SharedUsage);perf.Add(DedicatedUsage);
         }
@@ -71,7 +81,7 @@ namespace DesktopHtmlHost
             if(engines!=null) {
                 var rows=new List<GpuEngineReading>(engines.Count);
                 foreach(var engine in engines) rows.Add(new GpuEngineReading {Name=engine.Key,Utilization=(int)Math.Round(Math.Max(0,engine.Value))});
-                for(int i=0;i<3;i++) {result[i].Utilization=i==2?BusiestNpuEngine(rows,luids[i]):BusiestEngine(rows,luids[i],"3D");result[i].Decode=BusiestEngine(rows,luids[i],"VideoDecode");result[i].Encode=BusiestEngine(rows,luids[i],"VideoEncode");}
+                for(int i=0;i<3;i++) {result[i].Utilization=i==2?BusiestNpuEngine(rows,luids[i]):BusiestGraphicsEngine(rows,luids[i]);result[i].Decode=VideoEngine(rows,luids[i],"VideoDecode");result[i].Encode=VideoEngine(rows,luids[i],"VideoEncode");}
                 // Copy engines are left out: every desktop app (and dwm) uses them at a trickle.
                 TopProcess(rows,luids[0],GraphicsKinds,out result[0].TopPid,out result[0].TopPct);
                 TopProcess(rows,luids[1],GraphicsKinds,out result[1].TopPid,out result[1].TopPct);
@@ -139,6 +149,16 @@ namespace DesktopHtmlHost
                 if (adapter.Kind == "dgpu" && (dgpu == null || adapter.DedicatedBytes > dgpu.DedicatedBytes)) dgpu = adapter;
                 else if (adapter.Kind == "igpu" && igpu == null) igpu = adapter;
             }
+        }
+
+        // "0x00000000_0x000152a4", as in the GPU counter instances; 0 when malformed.
+        internal static long ParseLuid(string text)
+        {
+            string[] parts = (text ?? "").Split('_');
+            return parts.Length == 2 && parts[0].StartsWith("0x", StringComparison.OrdinalIgnoreCase) && parts[1].StartsWith("0x", StringComparison.OrdinalIgnoreCase) &&
+                uint.TryParse(parts[0].AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint high) &&
+                uint.TryParse(parts[1].AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint low)
+                ? (long)(((ulong)high << 32) | low) : 0;
         }
 
         internal static string FormatLuid(long luid)

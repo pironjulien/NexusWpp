@@ -7,6 +7,41 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+### Security
+- Installer: only Administrators and SYSTEM are trusted as owners of `C:\nexuswpp`, no longer the current user, whose
+  unelevated programs could plant files there. Every file and folder gets its owner and access rights explicitly, and
+  all are checked before anything is launched. An older folder that does not qualify is replaced, without following links.
+
+### Fixed
+- In a Remote Desktop session, the wallpaper no longer freezes when the PC's own screen is off: the pause follows the
+  display of the session, and never a display that is off while the desktop is watched from another PC.
+- GPU load (integrated, AMD, Intel Arc) is the load of the busiest engine, compute and video included: a local AI model,
+  a render or a video encode read about 0 %, next to a busiest process at 90 %.
+- An NVIDIA card at full load reads 100 % and raises its alert. The load was scaled against the highest clock the driver
+  knows, which no sustained load holds (about 85 % for a saturated RTX 4080 SUPER, under 60 % for a power-limited laptop).
+- "Top over 10 min" no longer names a program that ran for a few seconds, or one closed during a long pause.
+- Hybrid laptops: a discrete GPU put to sleep by Windows reads "Asleep" instead of "Sensors not responding".
+- The NPU's adapter is recognized by its Windows type (compute only): at sign-in, the integrated GPU could be taken for it.
+  It is looked up again after a driver update, instead of reading 0 % until the next start.
+- Cancelling a shutdown or sign-out (another app has unsaved work) no longer leaves the PC without its wallpaper.
+- The settings window left open while Explorer restarts still applies a new logo and still quits NexusWpp.
+- The wallpaper goes back in place when Explorer moves the desktop layer after a monitor change.
+- A discrete GPU that is unplugged or disabled leaves the screen within two minutes.
+- Behind a Hyper-V external switch, in a virtual machine or on an IPv6-only network, the network card no longer says offline.
+- A hardware query that fails at sign-in no longer blanks the others, and is asked again every minute.
+- The busiest process is ranked before rounding (on a quiet PC, the first one listed was named), and its share is right on
+  a PC with two processors.
+- Uninstalling the EXE version no longer stops the Microsoft Store version or deletes its data.
+- Uninstalling removes `C:\nexuswpp` even when the final window stays open for more than a minute.
+- Installer texts are in French with accents on a French Windows, and in English everywhere else; a failed uninstall is no
+  longer titled as an installation error.
+- `benchmark_nexuswpp.ps1` reads the log where the app writes it, and stops when it is missing instead of reporting no
+  errors.
+
+### Changed
+- The RAM node of the radar rests while the memory in use does not change: no data packet, and its ticks stand still. It
+  still shows the memory in use.
+- A release is published only after its installer has been installed, upgraded and uninstalled on the build machine.
 ## [1.1.7.0] - 2026-12-21
 
 ### Fixed

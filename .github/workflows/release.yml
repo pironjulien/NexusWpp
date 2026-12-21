@@ -72,6 +72,10 @@ jobs:
       - name: Installer (unsigned)
         shell: pwsh
         run: ./scripts/build_installer.ps1
+      # The very file that is published: installed and uninstalled on this disposable runner, as in ci.yml.
+      - name: Install and uninstall
+        shell: pwsh
+        run: ./scripts/test_installer.ps1
       - name: Release files and checksums
         shell: pwsh
         env:

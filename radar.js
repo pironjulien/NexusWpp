@@ -177,6 +177,8 @@ const telemetryNodes = {
         glow: "#0a84ff",
         label: "RAM",
         value: 0,
+        activity: 0, // how much it changes (memoryActivity in dashboard.js)
+        restsWhenIdle: true, // its orbit ticks stand still while the memory does not change
         suffix: "%",
         rotAngle: 0,
         desc: t("node.ramUsed")
@@ -819,7 +821,7 @@ function tickPhysics(timestamp, renderOnly) {
         // Orbit ring rotation angle increment
         const baseRotSpeed = 0.008;
         const loadFactor = nodeActivity(node) / 100;
-        if (!renderOnly) node.rotAngle += (baseRotSpeed + (loadFactor * 0.06)) * frameScale;
+        if (!renderOnly && !(node.restsWhenIdle && loadFactor === 0)) node.rotAngle += (baseRotSpeed + (loadFactor * 0.06)) * frameScale;
     }
     
     // 3. Neural data flow data packets spawner

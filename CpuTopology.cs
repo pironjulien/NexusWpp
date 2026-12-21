@@ -77,7 +77,7 @@ namespace DesktopHtmlHost
     internal static partial class GpuAdapterState
     {
         const int KMTQAITYPE_ADAPTERTYPE = 15;
-        const uint HybridDiscreteBit = 1u << 4, HybridIntegratedBit = 1u << 5;
+        const uint DisplayBit = 1u << 1, SoftwareBit = 1u << 2, HybridDiscreteBit = 1u << 4, HybridIntegratedBit = 1u << 5, ComputeOnlyBit = 1u << 11;
 
         [StructLayout(LayoutKind.Sequential)]
         struct OpenAdapter { public uint LowPart; public int HighPart; public uint Adapter; }
@@ -111,5 +111,10 @@ namespace DesktopHtmlHost
         // integrated one (the iGPU is flagged HybridIntegrated, the dGPU HybridDiscrete).
         internal static bool IsHybridIntegrated(long flags) { return flags >= 0 && (flags & HybridIntegratedBit) != 0; }
         internal static bool IsHybridDiscrete(long flags) { return flags >= 0 && (flags & HybridDiscreteBit) != 0; }
+
+        // An NPU is a compute-only adapter (Microsoft Compute Driver Model).
+        internal static bool IsComputeOnly(long flags) { return flags >= 0 && (flags & ComputeOnlyBit) != 0; }
+        // An adapter that may still be the NPU when none is declared compute-only: neither a display GPU nor a software one.
+        internal static bool MayBeNpu(long flags) { return flags < 0 || (flags & (DisplayBit | SoftwareBit | HybridDiscreteBit | HybridIntegratedBit)) == 0; }
     }
 }

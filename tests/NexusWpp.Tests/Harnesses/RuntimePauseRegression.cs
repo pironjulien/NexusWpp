@@ -445,6 +445,14 @@ sealed class RuntimePauseRegression : Form
             await view.CoreWebView2.ExecuteScriptAsync("layoutFixture({hardware:'full',plans:4,dpr:1,state:'stale'});");
             await Check("!specGpuName.textContent.includes('MHz')", "a stale GPU clock is not shown in the title");
             await view.CoreWebView2.ExecuteScriptAsync("layoutFixture({hardware:'full',plans:4,dpr:1,state:'normal'});");
+            // A discrete GPU put to sleep by Windows is not a fault.
+            await view.CoreWebView2.ExecuteScriptAsync("layoutFixture({hardware:'full',plans:4,dpr:1,state:'asleep'});");
+            await Check("gpuTempSub.textContent===t('state.asleep') && gpuCoreSub.textContent===t('state.asleep') && !gpuTempSub.classList.contains('sensor-unavailable') && !gpuCard.classList.contains('sensor-stale') && gpuCard.querySelector('.critical-alert').textContent==='' && gpuVal.textContent==='0%'", "a sleeping GPU says so, without a fault badge or its old values");
+            await view.CoreWebView2.ExecuteScriptAsync("layoutFixture({hardware:'full',plans:4,dpr:1,state:'normal'});");
+            // The RAM node moves with the memory, not with its level.
+            await Check("(()=>{lastMemoryUsedGb=null;return memoryActivity(20,32)===0 && memoryActivity(20,32)===0 && memoryActivity(20.1,32)===0 && Math.abs(memoryActivity(21.1,32)-62.5)<=1 && memoryActivity(15,32)===100 && memoryActivity(NaN,32)===0 && (lastMemoryUsedGb=null,memoryActivity(3.949,7.8)===0) && memoryActivity(3.951,7.8)===0;})()", "RAM activity follows the change of the memory in use");
+            await Check("(()=>{const feed=used=>{const s=JSON.parse(JSON.stringify(lastTelemetry));s.ram.usedMb=used*1024;s.ram.usedGb=used;s.ram.availableGb='64';dataPackets.length=0;delete lastPacketNodeTime.ram;updateDOM(s);return dataPackets.filter(p=>p.source===telemetryNodes.ram).length;};feed('64');const still=feed('64'),angle=telemetryNodes.ram.rotAngle;setRuntimeSuspended(false);lastPhysicsTime=0;isCanvasLoopRunning=true;needsRender=true;tickPhysics(performance.now()+1000,false);const held=telemetryNodes.ram.rotAngle===angle;setRuntimeSuspended(true);return still===0 && held && feed('70')>0;})()", "at rest the RAM node sends no packet and its ticks stand still; a change wakes it");
+            await view.CoreWebView2.ExecuteScriptAsync("layoutFixture({hardware:'full',plans:4,dpr:1,state:'normal'});");
             // Cards and map nodes say the same thing.
             await Check("telemetryNodes.ram.value === 72 && telemetryNodes.ram.desc === t('node.ramUsed')", "RAM node shows the memory in use of the RAM ring");
             await Check("ssdFreeSub.textContent === num(2.4, 1) + ' / ' + num(3.6, 1) + ' ' + TB && ssdFreeSub.parentElement.querySelector('.lbl').textContent === t('label.diskSpace')", "SSD card text shows the space used, like its ring");

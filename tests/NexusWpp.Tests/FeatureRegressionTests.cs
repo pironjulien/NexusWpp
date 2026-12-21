@@ -90,11 +90,106 @@ public sealed class FeatureRegressionTests
         Assert.True(topPid==40 && topPct==12,"top GPU process ignores copy engines and other adapters");
         var averages=new System.Collections.Generic.Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
         var ramSample=new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string,double>>{new("chrome:1",600L<<20),new("chrome:2",600L<<20),new("game:3",1000L<<20),new("Memory Compression:4",4000L<<20)};
-        var first=ProcessRanking.UpdateAverages(averages,ramSample,4);
+        double observed=0;
+        var first=ProcessRanking.UpdateAverages(averages,ramSample,4,ref observed);
         Assert.True(first!=null && first.Name=="chrome" && first.RamMb==1200,"an application's processes count together, the compressed store left out");
         ramSample.RemoveAt(0);ramSample.RemoveAt(0);
-        ProcessRanking.UpdateAverages(averages,ramSample,4);
+        observed=600;
+        ProcessRanking.UpdateAverages(averages,ramSample,4,ref observed);
         Assert.True(averages["chrome"]<1200 && averages["chrome"]>1150,"an application that closes fades out over about 10 minutes");
+        Assert.Equal(98,WindowsGpuTelemetry.BusiestGraphicsEngine([new GpuEngineReading{Name="pid_1_luid_A_phys_0_eng_0_engtype_3D",Utilization=2},new GpuEngineReading{Name="pid_9_luid_A_phys_0_eng_4_engtype_Compute",Utilization=98},new GpuEngineReading{Name="pid_9_luid_A_phys_0_eng_5_engtype_Copy",Utilization=100}],"luid_A"));
+        Assert.Equal(77,WindowsGpuTelemetry.BusiestGraphicsEngine([new GpuEngineReading{Name="pid_1_luid_A_phys_0_eng_3_engtype_Video Codec 0",Utilization=77}],"luid_A"));
+        Assert.Equal(77,WindowsGpuTelemetry.VideoEngine([new GpuEngineReading{Name="pid_1_luid_A_phys_0_eng_3_engtype_Video Codec 0",Utilization=77}],"luid_A","VideoEncode"));
+        Assert.Equal(-1,WindowsGpuTelemetry.BusiestGraphicsEngine(engines,""));
+    }
+
+    static System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string,double>> Memory(params (string Name,long Mb)[] rows)=>
+        [..System.Linq.Enumerable.Select(rows,row=>new System.Collections.Generic.KeyValuePair<string,double>(row.Name,row.Mb<<20))];
+
+    // "Top over 10 min": a program alive for a few seconds is not ten minutes of memory, and a pause ages the entries.
+    [Fact]
+    public void MemoryAverageIgnoresShortLivedProgramsAndAgesOverAPause()
+    {
+        var averages=new System.Collections.Generic.Dictionary<string,double>(StringComparer.OrdinalIgnoreCase);
+        double observed=0;
+        for(int i=0;i<200;i++) Assert.Equal("chrome",ProcessRanking.UpdateAverages(averages,Memory(("chrome:1",2048)),4,ref observed)!.Name);
+        for(int i=0;i<2;i++) Assert.Equal("chrome",ProcessRanking.UpdateAverages(averages,Memory(("chrome:1",2048),("setup:2",6144)),4,ref observed)!.Name);
+        Assert.InRange(averages["setup"],40,120);
+        for(int i=0;i<300;i++) ProcessRanking.UpdateAverages(averages,Memory(("chrome:1",2048),("game:3",8192)),4,ref observed);
+        Assert.Equal("game",ProcessRanking.UpdateAverages(averages,Memory(("chrome:1",2048),("game:3",8192)),4,ref observed)!.Name);
+        var back=ProcessRanking.UpdateAverages(averages,Memory(("chrome:1",2048)),3*3600,ref observed);
+        Assert.True(back!.Name=="chrome" && back.RamMb==2048,"an application closed during a three-hour pause is forgotten");
+        // An installer still there on the first sample after a one-hour pause does not stay for ten minutes.
+        ProcessRanking.UpdateAverages(averages,Memory(("chrome:1",2048),("setup:2",6144)),3600,ref observed);
+        for(int i=0;i<15;i++) back=ProcessRanking.UpdateAverages(averages,Memory(("chrome:1",2048)),4,ref observed);
+        Assert.Equal("chrome",back!.Name);
+        // Just after the start, the average covers the time seen so far.
+        averages.Clear();observed=0;
+        ProcessRanking.UpdateAverages(averages,Memory(("a:1",1000)),4,ref observed);
+        ProcessRanking.UpdateAverages(averages,Memory(("a:1",1000),("b:2",1000)),4,ref observed);
+        Assert.True(Math.Round(averages["a"])==1000 && Math.Round(averages["b"])==500,"a plain average until ten minutes have passed");
+    }
+
+    [Fact]
+    public void BusiestProcessIsRankedBeforeRounding()
+    {
+        var cpu=new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string,double>>{new("idleapp:1",0.1),new("worker:2",9)};
+        ProcessRanking.Rank(cpu,Memory(("idleapp:1",1),("worker:2",1)),28,out var top,out _,null);
+        Assert.True(top[0].Name=="worker" && top[0].CpuPercent==0,"both round to 0 %, the one really using the processor is named");
+    }
+
+    // The NPU adapter: Windows' compute-only type decides, so the iGPU is never taken for it at sign-in.
+    [Fact]
+    public void NpuAdapterIsChosenByItsType()
+    {
+        const string gpu="0x00000000_0x0000aaaa", npu="0x00000000_0x0000bbbb";
+        string[] engines=["pid_1_luid_"+gpu+"_phys_0_eng_1_engtype_Compute","pid_1_luid_"+npu+"_phys_0_eng_0_engtype_Compute"];
+        Assert.Equal(0xbbbbL,GpuClassifier.ParseLuid(npu));
+        Assert.Equal(unchecked((long)0x8000000100000002),GpuClassifier.ParseLuid("0x80000001_0x00000002"));
+        Assert.Equal(GpuClassifier.FormatLuid(0x152a4),GpuClassifier.FormatLuid(GpuClassifier.ParseLuid(GpuClassifier.FormatLuid(0x152a4))));
+        Assert.Equal(0,GpuClassifier.ParseLuid("nothing"));
+        long Types(long luid)=>luid==0xbbbb?1L<<11:0x232B;
+        Assert.Equal(npu,TelemetryCollector.ChooseNpuLuid(engines,[],Types));
+        Assert.Equal(npu,TelemetryCollector.ChooseNpuLuid(engines,[gpu],Types));
+        Assert.Equal("",TelemetryCollector.ChooseNpuLuid([engines[0]],[],Types));
+        Assert.Equal("",TelemetryCollector.ChooseNpuLuid(engines,[],_=>-1)); // type unknown and no GPU known yet: wait
+        Assert.Equal(npu,TelemetryCollector.ChooseNpuLuid(engines,[gpu],_=>-1));
+        Assert.Equal("",TelemetryCollector.ChooseNpuLuid(["pid_1_luid_"+npu+"_phys_0_eng_0_engtype_3D"],[gpu],Types));
+    }
+
+    // One hardware query that fails costs only its own readings and is asked again.
+    [Fact]
+    public void FailedInventoryQueryIsKeptForLater()
+    {
+        int board=0,cpu=0;bool ready=false;
+        var pending=new System.Collections.Generic.List<(string Name,Action Read)>{("board",()=>{board++;if(!ready)throw new System.Management.ManagementException("not ready");}),("cpu",()=>cpu++)};
+        TelemetryCollector.RunInventory(pending);
+        Assert.True(cpu==1 && pending.Count==1 && pending[0].Name=="board");
+        ready=true;TelemetryCollector.RunInventory(pending);
+        Assert.True(board==2 && cpu==1 && pending.Count==0);
+    }
+
+    // Hyper-V external switch, virtual machine, IPv6-only network: connected, with the right identity.
+    [Fact]
+    public void NetworkIdentityBehindVirtualAdapters()
+    {
+        static NetworkTelemetry.Candidate Card(string id,bool physical,string? v4,string? v6=null,string? gateway=null,bool hasGateway=false,long mbps=1000)=>
+            new(id,id,false,physical,v4,v6,gateway,hasGateway||gateway!=null,mbps);
+        NetworkTelemetry.Candidate physicalBare=Card("card",true,null,mbps:2500),external=Card("vEthernet",false,"192.168.1.5",gateway:"192.168.1.1"),wsl=Card("wsl",false,"172.20.0.1");
+        Assert.Equal(physicalBare,NetworkTelemetry.ChooseIdentity([wsl,physicalBare,external],out var addressed));
+        Assert.Equal(external,addressed);
+        Assert.Equal(external,NetworkTelemetry.ChooseIdentity([external],out addressed));
+        Assert.Equal(external,addressed);
+        var normal=Card("ethernet",true,"192.168.1.9",gateway:"192.168.1.1");var second=Card("lab",true,"10.0.0.2");
+        Assert.Equal(normal,NetworkTelemetry.ChooseIdentity([second,external,normal],out addressed));
+        Assert.Equal(normal,addressed);
+        Assert.Equal(physicalBare,NetworkTelemetry.ChooseIdentity([second,physicalBare,external],out addressed));
+        Assert.Equal(external,addressed);
+        Assert.Equal(second,NetworkTelemetry.ChooseIdentity([wsl,second],out _));
+        var ipv6=Card("ipv6",true,null,"2001:db8::5",hasGateway:true);
+        Assert.Equal(ipv6,NetworkTelemetry.ChooseIdentity([ipv6],out _));
+        Assert.Null(NetworkTelemetry.ChooseIdentity([physicalBare,wsl],out addressed));
+        Assert.Null(addressed);
     }
 
     [Fact]
@@ -189,8 +284,11 @@ public sealed class FeatureRegressionTests
         var other=new NvidiaTelemetry();
         Assert.True(!other.IsAvailable("AMD Radeon RX 7800 XT") && other.Read("AMD Radeon RX 7800 XT",false,false)==null && other.Status=="unavailable","NVML is never loaded for another vendor");
         Assert.True(NvidiaTelemetry.Provider=="nvml","the page is told the real sensor provider");
-        // GPU gauge as a share of capacity: 70 % busy at 210 MHz out of 2640 MHz is about 6 % (07/11/2026).
-        Assert.True(Math.Round(NvidiaSample.CapacityUtilization(70,210,2640)!.Value)==6,"an idle GPU at its lowest clock reads a few percent, not 70 %");
+        // GPU gauge as a share of capacity: 70 % busy at 210 MHz out of 2640 MHz is about 7 % (07/11/2026).
+        Assert.True(NvidiaSample.CapacityUtilization(99,2700,3150)==99 && NvidiaSample.CapacityUtilization(100,2520,3150)==100,"a saturated card at its sustained clock reads its busy time");
+        Assert.True(NvidiaSample.CapacityUtilization(98,1500,3105,true)==98 && NvidiaSample.CapacityUtilization(98,1500,3105)<65,"a laptop card held by its power limit is at full load");
+        Assert.True(NvidiaSample.CapacityUtilization(70,210,3150,true)<8,"an idle card is never taken for a limited one");
+        Assert.True(Math.Round(NvidiaSample.CapacityUtilization(70,210,2640)!.Value)==7,"an idle GPU at its lowest clock reads a few percent, not 70 %");
         Assert.True(NvidiaSample.CapacityUtilization(100,2640,2640)==100 && NvidiaSample.CapacityUtilization(100,2800,2640)==100,"a GPU at or above its maximum clock reads its busy time, capped at 100 %");
         Assert.True(NvidiaSample.CapacityUtilization(70,null,2640)==null && NvidiaSample.CapacityUtilization(70,210,null)==null && NvidiaSample.CapacityUtilization(70,210,0)==null,"a missing clock falls back to the raw busy time");
         Assert.True(NvidiaSample.Create(70,40,210,405,7,16376,1500,0,2640)!.MaxCoreClock==2640,"the maximum graphics clock is kept with the sample");

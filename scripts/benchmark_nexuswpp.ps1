@@ -3,7 +3,7 @@ param(
     [int]$Runs = 1,
     [int]$StartupDelaySeconds = 2,
     [string]$AppPath = "C:\nexuswpp\nexuswpp.exe",
-    [string]$LogPath = "C:\nexuswpp\webview_debug.log",
+    [string]$LogPath = "$env:LOCALAPPDATA\NexusWpp\webview_debug.log",
     [string]$Label = "current",
     [string]$OutputPath = ""
 )
@@ -87,10 +87,9 @@ function Invoke-NexusBenchmarkRun {
     $avgCpuCores = if ($elapsed -gt 0) { $cpuDelta / $elapsed } else { 0 }
     $avgCpuPercentOneCore = $avgCpuCores * 100.0
 
-    $recentLog = @()
-    if (Test-Path $LogPath) {
-        $recentLog = Get-Content $LogPath -Tail 160
-    }
+    # Without the log, zero errors would be reported whatever happened.
+    if (!(Test-Path -LiteralPath $LogPath)) { throw "Log not found: $LogPath" }
+    $recentLog = @(Get-Content -LiteralPath $LogPath -Tail 160)
 
     $attach = $recentLog | Select-String -Pattern "Wallpaper attached after ([0-9.]+)s" | Select-Object -Last 1
     $request = $recentLog | Select-String -Pattern "\[(.*?)\] REQUEST_TELEMETRY" | Select-Object -Last 1

@@ -1,5 +1,6 @@
-# Installs dist\NexusWppSetup.exe silently, checks what it set up, then uninstalls it and checks
-# the cleanup. It changes the machine (C:\nexuswpp, HKLM Run, Start menu, Installed apps):
+# Installs dist\NexusWppSetup.exe silently over a folder planted by a user, checks what it set up, installs it
+# again, then uninstalls it (silently, then with its window) and checks the cleanup.
+# It changes the machine (C:\nexuswpp, HKLM Run, Start menu, Installed apps):
 # run it on a CI runner or a disposable machine only, never on a workstation in use.
 param([switch]$OnThisMachine)
 $ErrorActionPreference = 'Stop'
@@ -20,9 +21,39 @@ function Show-Log {
     }
 }
 
-try {
+function Install-Silently([string]$case) {
     $install = Start-Process -FilePath $setup -ArgumentList '/silent' -Wait -PassThru
-    Check ($install.ExitCode -eq 0) "silent install exits with 0 (got $($install.ExitCode))"
+    Check ($install.ExitCode -eq 0) "$case exits with 0 (got $($install.ExitCode))"
+    $administrators = [Security.Principal.SecurityIdentifier]'S-1-5-32-544'
+    $items = @(Get-Item -LiteralPath $installDir -Force) + @(Get-ChildItem -LiteralPath $installDir -Recurse -Force)
+    $foreign = @($items | Where-Object { (Get-Acl -LiteralPath $_.FullName).GetOwner([Security.Principal.SecurityIdentifier]) -ne $administrators })
+    Check ($foreign.Count -eq 0) "$case`: all $($items.Count) items owned by Administrators $($foreign.FullName)"
+    $errors = @(Select-String -LiteralPath (Join-Path $installDir 'install.log') -Pattern ' failed' | Where-Object Line -notmatch 'desktop shell unavailable')
+    Check ($errors.Count -eq 0) "$case`: no error in install.log $($errors.Line)"
+}
+function Wait-FolderRemoval {
+    # The installer removes its own folder through a delayed command once it has exited.
+    $deadline = (Get-Date).AddSeconds(30)
+    while ((Test-Path -LiteralPath $installDir) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+    Check (-not (Test-Path -LiteralPath $installDir)) 'install folder removed'
+}
+
+$witness = Join-Path ([IO.Path]::GetTempPath()) "nexuswpp-witness-$PID"
+try {
+    # A folder owned by the user, as an unelevated program (or an old installation) may leave it, with a junction inside.
+    if (Test-Path -LiteralPath $installDir) { throw "$installDir already exists." }
+    New-Item -ItemType Directory -Path $witness, $installDir | Out-Null
+    Set-Content -LiteralPath (Join-Path $witness 'keep.txt') -Value 'keep'
+    Set-Content -LiteralPath (Join-Path $installDir 'planted.dll') -Value 'planted'
+    New-Item -ItemType Junction -Path (Join-Path $installDir 'link') -Target $witness | Out-Null
+    $acl = Get-Acl -LiteralPath $installDir
+    $acl.SetOwner([Security.Principal.WindowsIdentity]::GetCurrent().User)
+    Set-Acl -LiteralPath $installDir -AclObject $acl
+    $witnessAcl = (Get-Acl -LiteralPath $witness).Sddl
+
+    Install-Silently 'silent install over a user folder'
+    Check (-not (Test-Path -LiteralPath (Join-Path $installDir 'planted.dll'))) 'the planted file is gone'
+    Check ((Test-Path -LiteralPath (Join-Path $witness 'keep.txt')) -and (Get-Acl -LiteralPath $witness).Sddl -eq $witnessAcl) 'the target of the junction is untouched'
     Check (Test-Path -LiteralPath (Join-Path $installDir 'nexuswpp.exe')) 'nexuswpp.exe is installed'
     Check (Test-Path -LiteralPath (Join-Path $installDir 'index.html')) 'the page is installed'
     Check (Test-Path -LiteralPath (Join-Path $installDir 'WebView2Loader.dll')) 'the WebView2 loader is installed'
@@ -31,19 +62,36 @@ try {
     $run = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name NexusWpp -ErrorAction SilentlyContinue
     Check ($run.NexusWpp -eq '"C:\nexuswpp\nexuswpp.exe"') 'one HKLM Run startup entry'
     Check ((Get-ItemProperty -Path $uninstallKey).DisplayVersion -eq $version) 'Installed apps entry carries the version'
-    $owner = (Get-Acl -LiteralPath $installDir).Owner
-    Check ($owner -match 'Administrators|Administrateurs') "install folder owned by Administrators ($owner)"
+    Install-Silently 'silent upgrade'
 
     $uninstall = Start-Process -FilePath (Join-Path $installDir 'NexusWppSetup.exe') -ArgumentList '/uninstall', '/silent' -Wait -PassThru
     Check ($uninstall.ExitCode -eq 0) "silent uninstall exits with 0 (got $($uninstall.ExitCode))"
-    # The installer removes its own folder through a delayed command once it has exited.
-    $deadline = (Get-Date).AddSeconds(30)
-    while ((Test-Path -LiteralPath $installDir) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
-    Check (-not (Test-Path -LiteralPath $installDir)) 'install folder removed'
+    Wait-FolderRemoval
     Check (-not (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name NexusWpp -ErrorAction SilentlyContinue)) 'startup entry removed'
     Check (-not (Test-Path -LiteralPath $uninstallKey)) 'Installed apps entry removed'
+
+    # With the window: the folder stays until the window is closed, then goes away.
+    Install-Silently 'silent install'
+    $window = Start-Process -FilePath (Join-Path $installDir 'NexusWppSetup.exe') -ArgumentList '/uninstall' -PassThru
+    $null = $window.Handle # keeps the exit code readable
+    $deadline = (Get-Date).AddSeconds(90)
+    while ((Test-Path -LiteralPath $uninstallKey) -and -not $window.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+    Start-Sleep -Seconds 5
+    Check (-not $window.HasExited -and (Test-Path -LiteralPath (Join-Path $installDir 'index.html'))) 'nothing is removed while the uninstall window is open'
+    $deadline = (Get-Date).AddSeconds(60)
+    while (-not $window.HasExited -and (Get-Date) -lt $deadline) {
+        $window.Refresh()
+        $null = $window.CloseMainWindow()
+        $null = $window.WaitForExit(1000)
+    }
+    Check ($window.HasExited -and $window.ExitCode -eq 0) 'the uninstall window closes with 0'
+    Wait-FolderRemoval
     Write-Host 'RESULT installer regressions passed'
 } catch {
     Show-Log
     throw
+} finally {
+    # The folder set aside is deleted through the desktop shell, which a runner may not have.
+    Get-ChildItem -Path "$installDir.old-*" -Directory | ForEach-Object { cmd /d /c rmdir /s /q $_.FullName }
+    if (Test-Path -LiteralPath $witness) { Remove-Item -LiteralPath $witness -Recurse -Force }
 }

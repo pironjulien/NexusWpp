@@ -130,19 +130,28 @@ static class HostRegression
             Check(ShellEventWindow.TaskbarCreatedMessage != 0, "TaskbarCreated message registered");
             SendMessage(window.Handle, unchecked((int)ShellEventWindow.TaskbarCreatedMessage), IntPtr.Zero, IntPtr.Zero);
             Check(restarts == 1, "Explorer restart broadcast reaches the host");
-            foreach (var item in new[] { Tuple.Create(ShellEventWindow.ConsoleDisplayState, 0), Tuple.Create(ShellEventWindow.ConsoleDisplayState, 1),
+            foreach (var item in new[] { Tuple.Create(ShellEventWindow.SessionDisplayStatus, 0), Tuple.Create(ShellEventWindow.SessionDisplayStatus, 1),
+                Tuple.Create(ShellEventWindow.ConsoleDisplayState, 0), Tuple.Create(ShellEventWindow.ConsoleDisplayState, 1),
                 Tuple.Create(ShellEventWindow.ConsoleDisplayState, 2), Tuple.Create(ShellEventWindow.MonitorPowerOn, 0), Tuple.Create(Guid.NewGuid(), 0) })
             {
                 IntPtr setting = ShellEventWindow.AllocateDisplayPowerSetting(item.Item1, item.Item2);
                 try { SendMessage(window.Handle, ShellEventWindow.WM_POWERBROADCAST, (IntPtr)ShellEventWindow.PBT_POWERSETTINGCHANGE, setting); }
                 finally { Marshal.FreeHGlobal(setting); }
             }
-            Check(string.Join(",", display) == "False,True,True,False", "display off pauses; on and dimmed resume; unrelated settings ignored");
+            Check(string.Join(",", display) == "False,True,False,True,True,False", "display off pauses; on and dimmed resume; unrelated settings ignored");
         }
     }
 
     static void Visibility()
     {
+        Check(DesktopForm.IsDisplayDark(true, false) && !DesktopForm.IsDisplayDark(true, true) && !DesktopForm.IsDisplayDark(false, false),
+            "a display that is off pauses the wallpaper, except in a Remote Desktop session");
+        Rectangle target = Rectangle.Empty, wanted = new Rectangle(-1920, 0, 3840, 1080), shifted = new Rectangle(0, 0, 3840, 1080);
+        int attempts = 0, moves = 0;
+        for (int i = 0; i < 20; i++) if (DesktopForm.NeedsPlacement(shifted, wanted, ref target, ref attempts)) moves++;
+        Check(moves == DesktopForm.MaxPlacementAttempts, "a wallpaper shifted with WorkerW is moved back, a few times at most");
+        Check(!DesktopForm.NeedsPlacement(wanted, wanted, ref target, ref attempts) && DesktopForm.NeedsPlacement(shifted, wanted, ref target, ref attempts),
+            "a wallpaper in place is left alone, a later shift is corrected again");
         Check(DesktopVisibility.GetMonitorWorkAreas().Count == Screen.AllScreens.Length, "every monitor work area enumerated");
         string reason;
         DesktopVisibility.ShouldSuspend(IntPtr.Zero, out reason);
@@ -221,6 +230,29 @@ static class HostRegression
         Application.Run(context);
         Check(exitedByClose && forms.Count == 2, "a requested close ends the message loop");
         context.Dispose();
+    }
+
+    // Quit from the settings window while the lost wallpaper is waiting to be recreated.
+    static void QuitWhileLost()
+    {
+        int created = 0;
+        FakeWallpaper? first = null;
+        var context = new DesktopHostContext(() => { created++; return first = new FakeWallpaper(); });
+        bool timedOut = false;
+        var timer = new Timer { Interval = 6000 };
+        timer.Tick += delegate { timedOut = true; context.ExitThread(); };
+        var start = new Timer { Interval = 100 };
+        start.Tick += delegate
+        {
+            start.Stop();
+            using (var parent = new Popup(new Rectangle(-32000, -32000, 100, 100))) Reparent(first!.Handle, parent.Handle);
+            Program.QuitRequestedByUser = true;
+        };
+        timer.Start();
+        start.Start();
+        try { Application.Run(context); }
+        finally { Program.QuitRequestedByUser = false; timer.Dispose(); start.Dispose(); context.Dispose(); }
+        Check(!timedOut && created == 1, "quitting while the wallpaper is lost ends the app instead of recreating it");
     }
 
     internal const string ParentHelperArgument = "--parent-helper";
@@ -429,6 +461,7 @@ static class HostRegression
             Visibility();
             VirtualDesktopSwitch();
             ParentDestroyed();
+            QuitWhileLost();
             ParentProcessKilled();
             Telemetry();
         }

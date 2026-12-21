@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -6,7 +6,7 @@ namespace DesktopHtmlHost
 {
     // Hidden top-level window for shell broadcasts that the wallpaper, a WS_CHILD of
     // WorkerW, never receives: "TaskbarCreated" after an Explorer restart, and the
-    // console display power state (off, on, dimmed).
+    // power state of this session's display (off, on, dimmed).
     internal sealed partial class ShellEventWindow : NativeWindow, IDisposable
     {
         [LibraryImport("user32.dll", EntryPoint = "RegisterWindowMessageW", StringMarshalling = StringMarshalling.Utf16)]
@@ -33,6 +33,9 @@ namespace DesktopHtmlHost
 
         internal const int WM_POWERBROADCAST = 0x0218;
         internal const int PBT_POWERSETTINGCHANGE = 0x8013;
+        // The display of the app's own session: in a Remote Desktop session, the console state describes the PC's
+        // physical screen, off while the user looks at the remote one (the wallpaper stayed frozen there).
+        internal static readonly Guid SessionDisplayStatus = new Guid("2b84c20e-ad23-4ddf-93db-05ffbd7efca5");
         internal static readonly Guid ConsoleDisplayState = new Guid("6fe69556-704a-47a0-8f24-c28d936fda47");
         internal static readonly Guid MonitorPowerOn = new Guid("02731015-4510-4526-99e6-e5a17ebd1aea");
         internal static readonly uint TaskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
@@ -51,10 +54,10 @@ namespace DesktopHtmlHost
             if (TaskbarCreatedMessage != 0) ChangeWindowMessageFilterEx(Handle, TaskbarCreatedMessage, 1 /* MSGFLT_ALLOW */, IntPtr.Zero);
 
             // Windows sends the current state right after registration.
-            powerNotification = RegisterPowerSettingNotification(Handle, ConsoleDisplayState, 0 /* DEVICE_NOTIFY_WINDOW_HANDLE */);
-            if (powerNotification == IntPtr.Zero)
+            foreach (Guid setting in new[] { SessionDisplayStatus, ConsoleDisplayState, MonitorPowerOn })
             {
-                powerNotification = RegisterPowerSettingNotification(Handle, MonitorPowerOn, 0);
+                powerNotification = RegisterPowerSettingNotification(Handle, setting, 0 /* DEVICE_NOTIFY_WINDOW_HANDLE */);
+                if (powerNotification != IntPtr.Zero) break;
             }
         }
 
@@ -66,7 +69,8 @@ namespace DesktopHtmlHost
             displayOn = true;
             if (setting == IntPtr.Zero) return false;
             PowerBroadcastSetting value = Marshal.PtrToStructure<PowerBroadcastSetting>(setting);
-            if ((value.PowerSetting != ConsoleDisplayState && value.PowerSetting != MonitorPowerOn) || value.DataLength < 4) return false;
+            if ((value.PowerSetting != SessionDisplayStatus && value.PowerSetting != ConsoleDisplayState && value.PowerSetting != MonitorPowerOn) ||
+                value.DataLength < 4) return false;
             displayOn = value.Data != 0;
             return true;
         }

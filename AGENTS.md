@@ -47,7 +47,7 @@ dotnet run --project .\tools\ExportIcons   # icon.ico and MSIX logos from brandi
 - Animation rate: the page resets the rate every 500 ms; for a benchmark, override `setMotionEconomy`, render off screen at the real screen size (e.g. 5120×1440), compare against the real frozen wallpaper and alternate the variants, otherwise the measurements contaminate each other.
 - GPU cost: the `GPU Engine` counters only give a LUID; first link the LUID to the adapter (`\GPU Adapter Memory(*)\Dedicated Usage`, and dwm's LUID) before attributing the load to the iGPU or the dedicated GPU. For the real cost, measure watts (`nvidia-smi`) with active rendering against frozen rendering, not the utilization percentage, inflated at the floor frequency.
 - RAM node: it shows the memory in use, not the bandwidth. No reliable bandwidth measurement without admin rights exists on Alder/Raptor Lake: LLCMisses counters through ETW (exact but admin + SeSystemProfilePrivilege), latency probe (~21 points of error), RAPL "uncore" power (~8 points of error, false traffic under pure compute), Intel PMT (no DDR descriptor for these processors, the driver exposes no IOCTL). Do not retest these leads.
-- `radar.js` (nodeLoad: activity, otherwise value) spins a node according to its value: a node with a stable value (RAM) therefore animates continuously at rest.
+- `radar.js` (nodeActivity: activity, otherwise value) paces a node by its value; the RAM node is paced by the change of the memory in use (`memoryActivity`), otherwise a stable memory animated it all the time.
 - Unexplained intermittent failure (code -1, locked DLL, changed file): first check that another agent is not running `test.ps1` on the same repository at the same time (`scripts\test_lock.ps1` locks each test) before suspecting the code.
 
 ## Decisions
@@ -56,8 +56,3 @@ dotnet run --project .\tools\ExportIcons   # icon.ico and MSIX logos from brandi
 - The visuals do not degrade in normal use: a visible optimization stays conditional (for example only with Windows energy saver) and is stated.
 - Everything free: no paid certificate or service.
 - No elevated service for the RAM node (Store approval uncertain, 2026-11-04).
-
-## To do
-
-- Next Store submission (maintainer's decision, 2026-12-21): the 7th product feature in Partner Center still claims 24 frames per second on mains, in fr-FR and en-US. Replace it with the 12 frames per second line of `store\listing.md` (Features), read it back, then remove this entry.
-- Calm RAM node at rest (maintainer request of 2026-11-04): packets and rotation only when memory changes, the figure remaining the memory in use.

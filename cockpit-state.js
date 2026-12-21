@@ -107,6 +107,7 @@ let resumeSnapTimer = 0;
 let resumeGeneration = 0;
 const lastPacketNodeTime = {};
 const lastTelemetryNodeValues = {};
+let lastTelemetryNodesShown = "";
 const MAX_DATA_PACKETS = 72;
 
 // --- 🕰️ CYBER-CLOCK WIDGET ENGINE ---

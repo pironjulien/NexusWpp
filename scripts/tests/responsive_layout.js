@@ -13,13 +13,13 @@ window.layoutFixture = function (test) {
         npu: { utilization: 68, detected: npu, name: 'Intel AI Boost', usedMb: 2048, totalMb: 32768, topProcess: { name: 'WindowsStudioEffects', pct: 42 } },
         gpu: { utilization: 73, detected: dgpu, fanPct: 64, name: 'NVIDIA GeForce RTX 5090', temp: 76, powerW: 575, coreClock: 2875, memoryClock: 15001, topProcess: { name: 'Cyberpunk2077', pct: 71 } },
         vram: { usedMb: 24576, totalMb: 32768 },
-        ram: { utilization: 72, totalGb: 128, usedGb: '92.1', availableGb: '35.8', compressedMb: 1536, speedMts: 6400, type: 'DDR5', modules: 4 },
+        ram: { utilization: 72, totalGb: 128, usedMb: 94310, usedGb: '92.1', availableGb: '35.8', compressedMb: 1536, speedMts: 6400, type: 'DDR5', modules: 4 },
         disk: { name: 'Samsung SSD 990 PRO 4TB', drive: 'C:', utilization: 58, storagePercent: 65, freeGb: 1234.5, totalGb: 3725.9, readMb: 7250.5, writeMb: 6300.4, responseTimeMs: 12.6, temp: 48, rotational: false },
         network: { name: 'Realtek Gaming 2.5GbE Family Controller', type: 'Ethernet', lan: 32768, wifi: 262144, linkSpeedMbps: 2500 },
         motherboard: 'ASUSTeK ROG MAXIMUS Z890 HERO',
         battery: test.battery || { present: full, percent: 100, ac: true, rateW: null, minutesLeft: -1 },
         energySaver: test.energySaver === true,
-        topProcesses: [{ Name: 'ApplicationFrameHost', PercentProcessorTime: 456 }],
+        topProcesses: [{ Name: 'ApplicationFrameHost', CpuPercent: 19 }],
         topRamProcess: { name: 'ApplicationFrameHost', ramMb: 12288 },
         topRamAverage: { name: 'Cyberpunk2077', ramMb: 18432 },
         totalProcesses: 456, ping: 124,
@@ -37,6 +37,10 @@ window.layoutFixture = function (test) {
     if (!['full', 'dual-gpu'].includes(test.hardware)) stats.cpu.temp = -1;
     if (test.state === 'high') {
         for (const key of ['cpu','igpu','npu','gpu','ram']) stats[key].utilization = 96;
+    } else if (test.state === 'asleep') {
+        Object.assign(stats.sources, { nvidia: { status: 'asleep' } });
+        stats.gpu.utilization = 0;
+        stats.gpu.temp = stats.gpu.powerW = stats.gpu.memoryClock = stats.gpu.coreClock = stats.gpu.fanPct = -1;
     } else if (test.state === 'stale') {
         Object.assign(stats.sources, { nvidia: { status: 'stale' }, windowsGpu: { status: 'stale' } });
         stats.gpu.temp = stats.gpu.powerW = stats.gpu.memoryClock = -1;

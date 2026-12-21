@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -209,11 +209,13 @@ namespace DesktopHtmlHost
                 {
                     RestartDesktopSearch("desktop parent lost");
                 }
+                CheckPlacement();
                 if (renderWindow == IntPtr.Zero || !IsWindow(renderWindow)) FindRenderWindow();
                 else PublishMouseRouting();
                 string reason;
-                bool forced = sessionInactive || displayOff;
-                bool fullscreen = IsDesktopHidden(sessionInactive, displayOff, ScanDesktop, out reason);
+                bool displayDark = IsDisplayDark(displayOff, SystemInformation.TerminalServerSession);
+                bool forced = sessionInactive || displayDark;
+                bool fullscreen = IsDesktopHidden(sessionInactive, displayDark, ScanDesktop, out reason);
                 fullscreenReason = reason;
                 // Elapsed time, not call count: page requests and session events also run this check.
                 if (!fullscreen) coveredPending = false;
@@ -226,6 +228,38 @@ namespace DesktopHtmlHost
             {
                 Program.LogDebug("Fullscreen detection error: " + ex.Message);
             }
+        }
+
+        // A remote session is watched on another screen: the power state of this PC's display never pauses it.
+        internal static bool IsDisplayDark(bool displayOff, bool remoteSession)
+        {
+            return displayOff && !remoteSession;
+        }
+
+        // Explorer may move WorkerW after the last display change was handled: the wallpaper moves with it, and
+        // stayed shifted until the next display event. A few attempts per target, in case Windows refuses it.
+        internal const int MaxPlacementAttempts = 5;
+        private int placementAttempts;
+        private System.Drawing.Rectangle placementTarget;
+
+        private void CheckPlacement()
+        {
+            if (!IsAttachedToLiveDesktop() || !GetWindowRect(Handle, out RECT actual)) return;
+            System.Drawing.Rectangle wanted = SystemInformation.VirtualScreen;
+            if (!NeedsPlacement(System.Drawing.Rectangle.FromLTRB(actual.Left, actual.Top, actual.Right, actual.Bottom), wanted,
+                ref placementTarget, ref placementAttempts)) return;
+            Program.LogDebug("Wallpaper out of place: moved back over the virtual screen.");
+            UpdateBoundsToVirtualScreen();
+        }
+
+        internal static bool NeedsPlacement(System.Drawing.Rectangle actual, System.Drawing.Rectangle wanted,
+            ref System.Drawing.Rectangle target, ref int attempts)
+        {
+            if (actual == wanted || target != wanted) attempts = 0;
+            target = wanted;
+            if (actual == wanted || wanted.Width <= 0 || wanted.Height <= 0 || attempts >= MaxPlacementAttempts) return false;
+            attempts++;
+            return true;
         }
 
         internal delegate bool CoverageScan(out string reason);

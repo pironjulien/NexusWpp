@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows.Forms;
 using System.IO;
 using System.Globalization;
@@ -9,6 +9,10 @@ namespace DesktopHtmlHost
     // Tray icon, settings window and the request channel used when NexusWpp is launched again.
     public partial class DesktopForm
     {
+        // One settings window for the process: it outlives the wallpaper form when Explorer restarts, so its actions go
+        // to the form of the moment (activeInstance), never to the one that opened it.
+        private static SettingsForm? settingsForm;
+
         private void CreateTrayIcon()
         {
             bool french = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr";
@@ -66,7 +70,8 @@ namespace DesktopHtmlHost
             }
             string? directory = Path.GetDirectoryName(htmlPath);
             if (string.IsNullOrEmpty(directory)) directory = AppDomain.CurrentDomain.BaseDirectory;
-            settingsForm = new SettingsForm(Path.Combine(directory, "julienpiron.png"), PostSettings, QuitFromUser, welcome);
+            settingsForm = new SettingsForm(Path.Combine(directory, "julienpiron.png"),
+                () => activeInstance?.PostSettings(), () => activeInstance?.QuitFromUser(), welcome);
             settingsForm.FormClosed += delegate { settingsForm = null; };
             settingsForm.Show();
             settingsForm.Activate();

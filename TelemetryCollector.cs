@@ -97,6 +97,8 @@ namespace DesktopHtmlHost
         private long lastAdapterStateMs = -1;
         // Busiest application over about 10 minutes: memory of all its processes (by name), averaged.
         private readonly Dictionary<string, double> ramAverages = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        private double ramAveragedSeconds;
+        private long lastRankedMs = -1;
         private volatile ProcessUsage? cachedTopRamAverage;
         private int topProcessCounter = 3; // first ranking on the first collection
         private bool topProcessUpdatePending;
@@ -345,7 +347,7 @@ namespace DesktopHtmlHost
             json.WriteEndObject();
         }
         private bool gpuCountersFresh;
-        private DateTime lastNpuDiscovery = DateTime.MinValue;
+        private long lastNpuDiscoveryMs = -1;
 
         // Driver-reported sensors of a non-NVIDIA discrete GPU (D3DKMT), read at most every 2 s.
         private WddmGpuSample? wddmSample;
@@ -360,7 +362,10 @@ namespace DesktopHtmlHost
         private int cachedCpuTempC = -1;
         private string cpuTemperatureStatus = "unavailable";
         private bool coreBusyTimeAvailable;
-        private DateTime lastAdapterDiscovery = DateTime.MinValue;
+        private long lastAdapterDiscoveryMs = -1;
+        // Checks in a row without the iGPU / discrete GPU once seen: gone after the second one (a driver restart is shorter).
+        private const int MissedChecksBeforeRemoval = 2;
+        private int igpuMissedChecks, dgpuMissedChecks;
 
         // GPU names, LUIDs and memory sizes from the DirectX adapter registry (one source for all three),
         // classified by dedicated memory rather than by vendor name. Run at start, then once a minute (about 0.1 ms):
@@ -369,7 +374,7 @@ namespace DesktopHtmlHost
         // a start 16 s after boot). Returns true when the iGPU or the discrete GPU changed.
         private bool DiscoverDirectXAdapters()
         {
-            lastAdapterDiscovery = DateTime.UtcNow;
+            lastAdapterDiscoveryMs = collectClock.ElapsedMilliseconds;
             string previousIgpu = igpuLuid, previousDgpu = dgpuLuid;
             directxAdapterLuids.Clear();
             try
@@ -404,6 +409,21 @@ namespace DesktopHtmlHost
                 }
                 GpuAdapterInfo? igpu, dgpu;
                 GpuClassifier.Select(adapters, out igpu, out dgpu);
+                igpuMissedChecks = igpu != null || igpuLuid.Length == 0 ? 0 : igpuMissedChecks + 1;
+                dgpuMissedChecks = dgpu != null || dgpuLuid.Length == 0 ? 0 : dgpuMissedChecks + 1;
+                // Unplugged (external GPU) or disabled (laptop on integrated graphics only): its card goes away.
+                if (igpuMissedChecks >= MissedChecksBeforeRemoval)
+                {
+                    igpuLuid = IgpuInfo = IgpuDriver = IgpuDriverDate = "";
+                    igpuLuidValue = igpuMemoryBudgetBytes = igpuDedicatedTotalBytes = igpuSharedTotalBytes = 0;
+                    igpuMissedChecks = 0;
+                }
+                if (dgpuMissedChecks >= MissedChecksBeforeRemoval)
+                {
+                    dgpuLuid = GpuName = DgpuDriver = DgpuDriverDate = dgpuInstanceId = "";
+                    dgpuLuidValue = dgpuVramTotalBytes = 0;
+                    dgpuMissedChecks = 0;
+                }
                 if (igpu != null)
                 {
                     if (igpu.LuidValue != igpuLuidValue) { igpuWddmEmptyReads = 0; igpuWddmLastSuccessMs = -1; igpuWddmSample = null; }
@@ -436,83 +456,11 @@ namespace DesktopHtmlHost
 
             DiscoverDirectXAdapters();
 
-            // Query CPU, Motherboard, RAM, GPU from WMI
-            try
-            {
-                // Motherboard
-                using (var searcher = new ManagementObjectSearcher("SELECT Manufacturer, Product FROM Win32_BaseBoard"))
-                {
-                    foreach (ManagementObject obj in searcher.Get())
-                    {
-                        object? mfgVal = obj["Manufacturer"];
-                        object? prodVal = obj["Product"];
-                        string mfg = mfgVal?.ToString() ?? "";
-                        string prod = prodVal?.ToString() ?? "";
-                        mfg = mfg.Replace(" Co., Ltd.", "").Replace("ASUSTeK COMPUTER INC.", "ASUS");
-                        MotherboardInfo = string.Format(CultureInfo.InvariantCulture, "{0} ({1})", mfg, prod);
-                        break;
-                    }
-                }
-
-                // CPU
-                using (var searcher = new ManagementObjectSearcher("SELECT Name, L2CacheSize, L3CacheSize, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed FROM Win32_Processor"))
-                {
-                    foreach (ManagementObject obj in searcher.Get())
-                    {
-                        object? cpuNameVal = obj["Name"];
-                        if (cpuNameVal != null) CpuInfo = (cpuNameVal.ToString() ?? "").Trim();
-                        uint l2 = Convert.ToUInt32(obj["L2CacheSize"] ?? 0, CultureInfo.InvariantCulture);
-                        uint l3 = Convert.ToUInt32(obj["L3CacheSize"] ?? 0, CultureInfo.InvariantCulture);
-                        // Invariant number ("24.0 Mo"): the page shows it in its own interface language
-                        // (formatCacheSize in dashboard.js), whatever the Windows regional format.
-                        CpuL2Cache = string.Format(CultureInfo.InvariantCulture, "{0:F1} Mo", l2 / 1024.0);
-                        CpuL3Cache = string.Format(CultureInfo.InvariantCulture, "{0:F1} Mo", l3 / 1024.0);
-                        CpuCores = Convert.ToInt32(obj["NumberOfCores"] ?? CpuCores, CultureInfo.InvariantCulture);
-                        CpuLogical = Convert.ToInt32(obj["NumberOfLogicalProcessors"] ?? CpuLogical, CultureInfo.InvariantCulture);
-                        uint maxClock = Convert.ToUInt32(obj["MaxClockSpeed"] ?? 0, CultureInfo.InvariantCulture);
-                        CpuBaseSpeed = (maxClock / 1000.0).ToString("F2", CultureInfo.InvariantCulture);
-                        break;
-                    }
-                }
-
-                // RAM
-                using (var searcher = new ManagementObjectSearcher("SELECT Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType FROM Win32_PhysicalMemory"))
-                {
-                    ulong totalCapacity = 0;
-                    uint speed = 0;
-                    int modules = 0;
-                    foreach (ManagementObject obj in searcher.Get())
-                    {
-                        totalCapacity += Convert.ToUInt64(obj["Capacity"] ?? 0, CultureInfo.InvariantCulture);
-                        // Speed the modules run at (BIOS setting), else their rated speed.
-                        uint configured = Convert.ToUInt32(obj["ConfiguredClockSpeed"] ?? 0u, CultureInfo.InvariantCulture);
-                        speed = configured > 0 ? configured : Convert.ToUInt32(obj["Speed"] ?? speed, CultureInfo.InvariantCulture);
-                        modules++;
-                        if (string.IsNullOrEmpty(RamType))
-                        {
-                            int smbiosType = Convert.ToInt32(obj["SMBIOSMemoryType"] ?? 0, CultureInfo.InvariantCulture);
-                            RamType = MemoryTypeFromSmbios(smbiosType);
-                        }
-                    }
-                    if (totalCapacity > 0)
-                    {
-                        TotalRamGb = (int)Math.Round(totalCapacity / (1024.0 * 1024.0 * 1024.0));
-                    }
-                    if (speed > 0)
-                    {
-                        RamSpeedMts = (int)speed;
-                    }
-                    RamModules = modules;
-                }
-
-                ReadVideoControllers();
-
-                DiscoverNpuDevice();
-            }
-            catch (Exception ex)
-            {
-                Program.LogDebug("Telemetry init error: " + ex.Message);
-            }
+            CpuLogical = Environment.ProcessorCount;
+            pendingInventory.Clear();
+            pendingInventory.AddRange([("motherboard", ReadMotherboard), ("processor", ReadProcessor), ("memory modules", ReadMemoryModules),
+                ("video controllers", ReadVideoControllers), ("NPU", DiscoverNpuDevice)]);
+            RunPendingInventory();
 
             if (dgpuVramTotalBytes <= 0) ReadDgpuVramTotalFromRegistry();
 
@@ -520,46 +468,139 @@ namespace DesktopHtmlHost
             UpdatePowerPlansCache();
         }
 
+        // Hardware inventory (WMI), one query at a time: a query that fails, when WMI is not ready at sign-in, costs only
+        // its own readings, and is asked again every minute.
+        private readonly List<(string Name, Action Read)> pendingInventory = new List<(string Name, Action Read)>();
+        private long lastInventoryMs = -1;
+
+        private void RunPendingInventory()
+        {
+            lastInventoryMs = collectClock.ElapsedMilliseconds;
+            RunInventory(pendingInventory);
+        }
+
+        internal static void RunInventory(List<(string Name, Action Read)> pending)
+        {
+            pending.RemoveAll(query =>
+            {
+                try { query.Read(); return true; }
+                catch (Exception ex) when (ex is ManagementException || ex is COMException || ex is UnauthorizedAccessException || ex is FormatException || ex is InvalidCastException)
+                {
+                    Program.LogOnce("Inventory " + query.Name, "Hardware inventory (" + query.Name + ") failed, asked again every minute: " + ex.Message);
+                    return false;
+                }
+            });
+        }
+
+        private void ReadMotherboard()
+        {
+            using (var searcher = new ManagementObjectSearcher("SELECT Manufacturer, Product FROM Win32_BaseBoard"))
+            {
+                foreach (ManagementObject obj in searcher.Get())
+                {
+                    object? mfgVal = obj["Manufacturer"];
+                    object? prodVal = obj["Product"];
+                    string mfg = mfgVal?.ToString() ?? "";
+                    string prod = prodVal?.ToString() ?? "";
+                    mfg = mfg.Replace(" Co., Ltd.", "").Replace("ASUSTeK COMPUTER INC.", "ASUS");
+                    MotherboardInfo = string.Format(CultureInfo.InvariantCulture, "{0} ({1})", mfg, prod);
+                    break;
+                }
+            }
+        }
+
+        private void ReadProcessor()
+        {
+            using (var searcher = new ManagementObjectSearcher("SELECT Name, L2CacheSize, L3CacheSize, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed FROM Win32_Processor"))
+            {
+                // One row per processor: the caches of the first one, the cores of all of them.
+                int cores = 0, logical = 0;
+                foreach (ManagementObject obj in searcher.Get())
+                {
+                    cores += Convert.ToInt32(obj["NumberOfCores"] ?? 0, CultureInfo.InvariantCulture);
+                    logical += Convert.ToInt32(obj["NumberOfLogicalProcessors"] ?? 0, CultureInfo.InvariantCulture);
+                    if (CpuInfo.Length > 0) continue;
+                    object? cpuNameVal = obj["Name"];
+                    if (cpuNameVal != null) CpuInfo = (cpuNameVal.ToString() ?? "").Trim();
+                    uint l2 = Convert.ToUInt32(obj["L2CacheSize"] ?? 0, CultureInfo.InvariantCulture);
+                    uint l3 = Convert.ToUInt32(obj["L3CacheSize"] ?? 0, CultureInfo.InvariantCulture);
+                    // Invariant number ("24.0 Mo"): the page shows it in its own interface language
+                    // (formatCacheSize in dashboard.js), whatever the Windows regional format.
+                    CpuL2Cache = string.Format(CultureInfo.InvariantCulture, "{0:F1} Mo", l2 / 1024.0);
+                    CpuL3Cache = string.Format(CultureInfo.InvariantCulture, "{0:F1} Mo", l3 / 1024.0);
+                    uint maxClock = Convert.ToUInt32(obj["MaxClockSpeed"] ?? 0, CultureInfo.InvariantCulture);
+                    CpuBaseSpeed = (maxClock / 1000.0).ToString("F2", CultureInfo.InvariantCulture);
+                }
+                if (cores > 0) CpuCores = cores;
+                if (logical > 0) CpuLogical = logical;
+            }
+        }
+
+        private void ReadMemoryModules()
+        {
+            using (var searcher = new ManagementObjectSearcher("SELECT Capacity, Speed, ConfiguredClockSpeed, SMBIOSMemoryType FROM Win32_PhysicalMemory"))
+            {
+                ulong totalCapacity = 0;
+                uint speed = 0;
+                int modules = 0;
+                foreach (ManagementObject obj in searcher.Get())
+                {
+                    totalCapacity += Convert.ToUInt64(obj["Capacity"] ?? 0, CultureInfo.InvariantCulture);
+                    // Speed the modules run at (BIOS setting), else their rated speed.
+                    uint configured = Convert.ToUInt32(obj["ConfiguredClockSpeed"] ?? 0u, CultureInfo.InvariantCulture);
+                    speed = configured > 0 ? configured : Convert.ToUInt32(obj["Speed"] ?? speed, CultureInfo.InvariantCulture);
+                    modules++;
+                    if (string.IsNullOrEmpty(RamType))
+                    {
+                        int smbiosType = Convert.ToInt32(obj["SMBIOSMemoryType"] ?? 0, CultureInfo.InvariantCulture);
+                        RamType = MemoryTypeFromSmbios(smbiosType);
+                    }
+                }
+                if (totalCapacity > 0)
+                {
+                    TotalRamGb = (int)Math.Round(totalCapacity / (1024.0 * 1024.0 * 1024.0));
+                }
+                if (speed > 0)
+                {
+                    RamSpeedMts = (int)speed;
+                }
+                RamModules = modules;
+            }
+        }
+
         // Driver version, date and device instance of the iGPU and discrete GPU. Called at start and again when
         // the adapter discovery finds a new or changed adapter (late registration, driver update).
         private void ReadVideoControllers()
         {
-            try
+            bool registryClassified = !string.IsNullOrEmpty(GpuName) || !string.IsNullOrEmpty(IgpuInfo);
+            using (var searcher = new ManagementObjectSearcher("SELECT Name, DriverVersion, DriverDate, PNPDeviceID FROM Win32_VideoController"))
             {
-                bool registryClassified = !string.IsNullOrEmpty(GpuName) || !string.IsNullOrEmpty(IgpuInfo);
-                using (var searcher = new ManagementObjectSearcher("SELECT Name, DriverVersion, DriverDate, PNPDeviceID FROM Win32_VideoController"))
+                foreach (ManagementObject obj in searcher.Get())
                 {
-                    foreach (ManagementObject obj in searcher.Get())
-                    {
-                        string name = Convert.ToString(obj["Name"], CultureInfo.InvariantCulture) ?? "";
-                        string driverVer = Convert.ToString(obj["DriverVersion"], CultureInfo.InvariantCulture) ?? "";
-                        string driverDate = WmiDate(obj["DriverDate"]);
-                        string instanceId = Convert.ToString(obj["PNPDeviceID"], CultureInfo.InvariantCulture) ?? "";
+                    string name = Convert.ToString(obj["Name"], CultureInfo.InvariantCulture) ?? "";
+                    string driverVer = Convert.ToString(obj["DriverVersion"], CultureInfo.InvariantCulture) ?? "";
+                    string driverDate = WmiDate(obj["DriverDate"]);
+                    string instanceId = Convert.ToString(obj["PNPDeviceID"], CultureInfo.InvariantCulture) ?? "";
 
-                        // Driver details attach to the adapters classified from the registry;
-                        // without the registry, the same classifier works from the name alone.
-                        string kind = registryClassified
-                            ? (name.Equals(GpuName, StringComparison.OrdinalIgnoreCase) ? "dgpu" : name.Equals(IgpuInfo, StringComparison.OrdinalIgnoreCase) ? "igpu" : "")
-                            : GpuClassifier.ClassifyGpu(name, 0);
-                        if (kind == "dgpu" && (registryClassified || string.IsNullOrEmpty(GpuName)))
-                        {
-                            GpuName = name;
-                            DgpuDriver = driverVer;
-                            DgpuDriverDate = driverDate;
-                            dgpuInstanceId = instanceId;
-                        }
-                        else if (kind == "igpu" && (registryClassified || string.IsNullOrEmpty(IgpuInfo)))
-                        {
-                            IgpuInfo = name;
-                            IgpuDriver = driverVer;
-                            IgpuDriverDate = driverDate;
-                        }
+                    // Driver details attach to the adapters classified from the registry;
+                    // without the registry, the same classifier works from the name alone.
+                    string kind = registryClassified
+                        ? (name.Equals(GpuName, StringComparison.OrdinalIgnoreCase) ? "dgpu" : name.Equals(IgpuInfo, StringComparison.OrdinalIgnoreCase) ? "igpu" : "")
+                        : GpuClassifier.ClassifyGpu(name, 0);
+                    if (kind == "dgpu" && (registryClassified || string.IsNullOrEmpty(GpuName)))
+                    {
+                        GpuName = name;
+                        DgpuDriver = driverVer;
+                        DgpuDriverDate = driverDate;
+                        dgpuInstanceId = instanceId;
+                    }
+                    else if (kind == "igpu" && (registryClassified || string.IsNullOrEmpty(IgpuInfo)))
+                    {
+                        IgpuInfo = name;
+                        IgpuDriver = driverVer;
+                        IgpuDriverDate = driverDate;
                     }
                 }
-            }
-            catch (Exception ex) when (ex is ManagementException || ex is System.Runtime.InteropServices.COMException || ex is UnauthorizedAccessException)
-            {
-                Program.LogDebug("Video controller query error: " + ex.Message);
             }
         }
 
@@ -784,34 +825,30 @@ namespace DesktopHtmlHost
                    System.Text.RegularExpressions.Regex.IsMatch(lower, @"\b[nv]pu\b");
         }
 
+        // The NPU's adapter among those with GPU engine counters. Exclusion alone could take the iGPU at sign-in, while the
+        // GPUs of this boot are not registered yet: Windows' own adapter type decides, compute-only for an NPU.
+        internal static string ChooseNpuLuid(IEnumerable<string> engineInstances, ICollection<string> gpuLuids, Func<long, long> adapterType)
+        {
+            string fallback = "";
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string instance in engineInstances)
+            {
+                bool neural = instance.Contains("engtype_neural", StringComparison.OrdinalIgnoreCase);
+                if (!neural && !instance.Contains("engtype_compute", StringComparison.OrdinalIgnoreCase)) continue;
+                string luid = ExtractLuidFromCounterName(instance);
+                if (luid.Length == 0 || gpuLuids.Contains(luid) || !seen.Add(luid)) continue;
+                long flags = adapterType(GpuClassifier.ParseLuid(luid));
+                if (GpuAdapterState.IsComputeOnly(flags)) return luid;
+                // A driver that does not declare the type: by exclusion, once the GPUs are known.
+                if (fallback.Length == 0 && gpuLuids.Count > 0 && GpuAdapterState.MayBeNpu(flags)) fallback = luid;
+            }
+            return fallback;
+        }
+
         private string DiscoverNpuLuid()
         {
-            try
-            {
-                using (var searcher = new ManagementObjectSearcher(@"root\cimv2", "SELECT Name FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine WHERE Name LIKE '%engtype_neural%' OR Name LIKE '%engtype_compute%'"))
-                {
-                    searcher.Options.Timeout = TimeSpan.FromSeconds(2);
-                    foreach (ManagementObject obj in searcher.Get())
-                    {
-                        string name = Convert.ToString(obj["Name"], CultureInfo.InvariantCulture) ?? "";
-                        string luid = ExtractLuidFromCounterName(name);
-                        if (string.IsNullOrEmpty(luid))
-                        {
-                            continue;
-                        }
-                        if (luid.Equals(igpuLuid, StringComparison.OrdinalIgnoreCase) ||
-                            luid.Equals(dgpuLuid, StringComparison.OrdinalIgnoreCase) ||
-                            directxAdapterLuids.Contains(luid))
-                        {
-                            continue;
-                        }
-                        return luid;
-                    }
-                }
-            }
-            catch (Exception ex) { Program.LogOnce("NPU discovery " + ex.GetType().FullName, "NPU discovery error: " + ex.Message); }
-
-            return "";
+            var engines = perf?.Instances(WindowsGpuTelemetry.EngineUtilization);
+            return engines == null ? "" : ChooseNpuLuid(engines.Select(row => row.Key), directxAdapterLuids, GpuAdapterState.AdapterType);
         }
 
         private static string ExtractLuidFromCounterName(string name)
@@ -1072,7 +1109,9 @@ namespace DesktopHtmlHost
                     var pidNames = new Dictionary<int, string>();
                     ProcessRanking.Rank(cpuRows, ramRows, Environment.ProcessorCount, out var top, out var topRam, pidNames, out long compressedMb);
                     Interlocked.Exchange(ref cachedCompressedMb, compressedMb);
-                    cachedTopRamAverage = ProcessRanking.UpdateAverages(ramAverages, ramRows, 4.0);
+                    long rankedMs = collectClock.ElapsedMilliseconds;
+                    cachedTopRamAverage = ProcessRanking.UpdateAverages(ramAverages, ramRows, lastRankedMs < 0 ? 4.0 : (rankedMs - lastRankedMs) / 1000.0, ref ramAveragedSeconds);
+                    lastRankedMs = rankedMs;
                     cachedTopProcesses = top;
                     cachedTopRamProcess = topRam;
                     // Also on Windows 10 (no pid in the names): the lookup cache then restarts every 4 s.
@@ -1221,15 +1260,22 @@ namespace DesktopHtmlHost
             if (perf != null && perfSampled)
             {
                 gpuCountersFresh = false;
-                // The WMI lookup costs 0.3 to 3 s: at most once a minute while no LUID is known.
-                if (NpuDetected && string.IsNullOrEmpty(npuLuid) && (DateTime.UtcNow - lastNpuDiscovery).TotalSeconds >= 60)
+                long discoveryMs = collectClock.ElapsedMilliseconds;
+                // Once a minute (about 0.1 ms): an adapter registered late, a new LUID after a driver restart or update,
+                // a GPU enabled, plugged in or removed. Driver details follow a changed adapter.
+                if (Elapsed(discoveryMs, lastAdapterDiscoveryMs, 60000))
                 {
-                    lastNpuDiscovery = DateTime.UtcNow;
+                    if (DiscoverDirectXAdapters() && !pendingInventory.Any(query => query.Name == "video controllers"))
+                        pendingInventory.Add(("video controllers", ReadVideoControllers));
+                    // The same for the NPU: with its old LUID, a busy NPU read 0 %.
+                    if (npuLuid.Length > 0 && WddmGpuSensors.AdapterExists(GpuClassifier.ParseLuid(npuLuid)) == false) npuLuid = "";
+                }
+                if (pendingInventory.Count > 0 && (Elapsed(discoveryMs, lastInventoryMs, 60000) || lastAdapterDiscoveryMs >= discoveryMs)) RunPendingInventory();
+                if (NpuDetected && npuLuid.Length == 0 && Elapsed(discoveryMs, lastNpuDiscoveryMs, 5000))
+                {
+                    lastNpuDiscoveryMs = discoveryMs;
                     npuLuid = DiscoverNpuLuid();
                 }
-                // Once a minute (about 0.1 ms): an adapter registered late, a new LUID after a driver restart or update,
-                // a GPU enabled or plugged in. Driver details follow a changed adapter.
-                if ((DateTime.UtcNow - lastAdapterDiscovery).TotalSeconds >= 60 && DiscoverDirectXAdapters()) ReadVideoControllers();
                 var counters = WindowsGpuTelemetry.Read(perf, igpuLuid, dgpuLuid, npuLuid);
                 cachedIgpuUtil = igpuUtil = counters[0].Utilization;
                 cachedIgpuDecodeUtil = igpuDecodeUtil = counters[0].Decode;
@@ -1283,9 +1329,11 @@ namespace DesktopHtmlHost
             // session crashes the process (see NvidiaTelemetry.DriverReady).
             NvidiaSample? nv = nvidiaTelemetry.Read(GpuName, dgpuSuspended, saveEnergy,
                 nvidiaTelemetry.IsAvailable(GpuName) ? DevicePower.DriverInstance(dgpuInstanceId) : null);
+            // Asleep (hybrid laptop at rest): no sensor to read, and nothing wrong. Its last values are not shown as live.
+            if (dgpuSuspended) nv = null;
             bool nvidiaStatsSuccess = nv != null;
             // Share of the card's capacity (busy time scaled by current / maximum clock); raw busy time when a clock is missing.
-            double? nvLoad = nv == null ? null : NvidiaSample.CapacityUtilization(nv.Utilization, nv.CoreClock, nv.MaxCoreClock) ?? nv.Utilization;
+            double? nvLoad = nv == null ? null : NvidiaSample.CapacityUtilization(nv.Utilization, nv.CoreClock, nv.MaxCoreClock, nv.ClockLimited) ?? nv.Utilization;
             int gpuUtil = nvLoad.HasValue ? (int)Math.Round(nvLoad.Value) : dgpuUtil;
             double gpuTemp = nv != null ? nv.Temperature ?? -1 : -1;
             double gpuCoreClock = nv != null ? nv.CoreClock ?? -1 : -1;
@@ -1309,7 +1357,7 @@ namespace DesktopHtmlHost
                     wddmSample = WddmGpuSensors.Read(dgpuLuidValue);
                     if (wddmSample != null) wddmLastSuccessMs = nowMs;
                 }
-                bool wddmFresh = wddmSample != null && wddmLastSuccessMs >= 0 && nowMs - wddmLastSuccessMs <= 6000;
+                bool wddmFresh = !dgpuSuspended && wddmSample != null && wddmLastSuccessMs >= 0 && nowMs - wddmLastSuccessMs <= 6000;
                 gpuSensorStatus = wddmFresh ? "fresh" : wddmLastSuccessMs < 0 ? "unavailable" : "stale";
                 gpuSensorAgeMs = wddmLastSuccessMs < 0 ? -1 : nowMs - wddmLastSuccessMs;
                 if (wddmFresh && wddmSample != null)
@@ -1319,6 +1367,7 @@ namespace DesktopHtmlHost
                     gpuFanRpm = wddmSample.FanRpm ?? -1;
                 }
             }
+            if (dgpuSuspended) gpuSensorStatus = "asleep";
             long stateNow = collectClock.ElapsedMilliseconds;
             if (lastAdapterStateMs < 0 || stateNow - lastAdapterStateMs >= 60000)
             {
@@ -1391,7 +1440,6 @@ namespace DesktopHtmlHost
             double sampledAt = Math.Round((DateTime.UtcNow - DateTime.UnixEpoch).TotalMilliseconds);
             ProcessUsage[] topProcesses = cachedTopProcesses;
             ProcessUsage? topRamProcess = cachedTopRamProcess;
-            int cpuCount = Math.Max(1, Environment.ProcessorCount);
 
             // Field names and types are the contract read by telemetry-state.js, dashboard.js and app.js.
             return JsonText.Write(json =>
@@ -1486,6 +1534,7 @@ namespace DesktopHtmlHost
                 json.WriteNumber("utilization", ramLoad);
                 json.WriteNumber("totalGb", TotalRamGb);
                 // Task Manager "In use" and "Available" (usable memory, not the installed modules).
+                json.WriteNumber("usedMb", (ramTotalPhys - ramFreePhys) / 1048576.0); // unrounded: the RAM node follows its changes
                 json.WriteString("usedGb", ramTotalPhys > 0 ? Gigabytes((long)(ramTotalPhys - ramFreePhys)) : "");
                 json.WriteString("availableGb", ramTotalPhys > 0 ? Gigabytes((long)ramFreePhys) : "");
                 json.WriteString("commitUsedGb", Gigabytes(commitUsedBytes));
@@ -1537,7 +1586,7 @@ namespace DesktopHtmlHost
                 {
                     json.WriteStartObject();
                     json.WriteString("Name", process.Name ?? "");
-                    json.WriteNumber("PercentProcessorTime", process.CpuPercent * cpuCount);
+                    json.WriteNumber("CpuPercent", process.CpuPercent); // share of all logical processors
                     json.WriteNumber("WorkingSetPrivate", process.RamMb * 1024L * 1024L);
                     json.WriteEndObject();
                 }
