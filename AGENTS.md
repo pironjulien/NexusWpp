@@ -59,4 +59,5 @@ dotnet run --project .\tools\ExportIcons   # icon.ico and MSIX logos from brandi
 
 ## To do
 
+- Next Store submission (maintainer's decision, 2026-12-21): the 7th product feature in Partner Center still claims 24 frames per second on mains, in fr-FR and en-US. Replace it with the 12 frames per second line of `store\listing.md` (Features), read it back, then remove this entry.
 - Calm RAM node at rest (maintainer request of 2026-11-04): packets and rotation only when memory changes, the figure remaining the memory in use.

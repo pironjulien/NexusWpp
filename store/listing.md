@@ -38,7 +38,7 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 - Puce graphique intégrée et NPU (Intel AI Boost et autres) : charge et mémoire
 - RAM, SSD (activité, espace, débits, temps de réponse) et réseau (débit, type, ping)
 - Pause automatique quand une fenêtre couvre le bureau, reprise instantanée
-- Animations immobilisées quand l'économiseur d'énergie de Windows est actif
+- Animations sobres à 12 images/s ; les anneaux du logo s'immobilisent avec l'économiseur d'énergie
 - Changement du mode d'alimentation Windows d'un clic sur le fond d'écran
 - Logo central personnalisable avec votre propre image
 - Historique des 60 dernières secondes en filigrane dans chaque carte
@@ -89,7 +89,7 @@ Privacy: everything is measured locally. No account, no ads, no data collected o
 - Integrated GPU and NPU (Intel AI Boost and others): load and memory
 - RAM, SSD (activity, space, throughput, response time) and network (throughput, type, ping)
 - Automatic pause when a window covers the desktop, instant resume
-- Animations hold still while Windows energy saver is on
+- Restrained animations at 12 frames per second; the logo rings hold still with energy saver
 - Switch the Windows power mode with one click on the wallpaper
 - Customizable center logo with your own image
 - Last 60 seconds of history drawn faintly in every card
