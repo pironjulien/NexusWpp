@@ -686,7 +686,8 @@ namespace NexusWppInstaller
                         ZipArchiveEntry entry = archive.Entries[i];
                         string targetPath = Path.GetFullPath(Path.Combine(InstallDir, entry.FullName));
                         string? targetDir = Path.GetDirectoryName(targetPath);
-                        if (!IsInside(InstallDir, targetPath) || targetDir == null)
+                        // Same rule as IsInside, written here so that CodeQL recognizes the check of the entry's path.
+                        if (!targetPath.StartsWith(Path.GetFullPath(InstallDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || targetDir == null)
                         {
                             throw new InvalidOperationException(T("Unsafe archive entry: ", "Entrée d'archive dangereuse : ") + entry.FullName);
                         }
