@@ -28,7 +28,7 @@ Au centre, un radar relie chaque composant au logo et fait circuler des paquets 
 
 Vous pouvez changer de mode d'alimentation Windows d'un clic, directement sur le fond d'écran. Depuis l'icône de la zone de notification, remplacez le logo central par votre propre image, ou quittez l'application.
 
-Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité, aucune donnée collectée ni envoyée. Seul un ping vers 1.1.1.1 ou 8.8.8.8 mesure la latence internet.
+Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité. NexusWpp ne collecte et n'envoie aucune donnée ; il utilise seulement un ping vers 1.1.1.1 ou 8.8.8.8 pour mesurer la latence internet. L'affichage repose sur WebView2, un composant de Microsoft : il se met à jour tout seul, envoie à Microsoft des données de diagnostic obligatoires, et les facultatives seulement si votre réglage Windows « Données de diagnostic » l'autorise.
 
 ### Fonctionnalités
 
@@ -43,21 +43,19 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 - Logo central personnalisable avec votre propre image
 - Historique des 60 dernières secondes en filigrane dans chaque carte
 - S'adapte à toutes les résolutions, à la mise à l'échelle et au mode portrait
-- Démarre avec Windows ; pas de compte, pas de publicité, aucune donnée envoyée
+- Démarre avec Windows ; pas de compte, pas de publicité, mesures faites sur votre PC
 - Interface en français ou en anglais, selon la langue de Windows
 
 ### Mots-clés (7 max)
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.8.0)
+### Nouveautés de cette version (1.1.9.0)
 
-- Corrigé : le fond d'écran reste animé pendant une session Bureau à distance, même quand l'écran du PC est éteint.
-- Corrigé : la charge du GPU compte aussi le calcul et la vidéo (IA locale, rendu, encodage), et une carte NVIDIA à fond affiche bien 100 %.
-- Corrigé : « En tête sur 10 min » ne retient plus un programme lancé quelques secondes.
-- Portables : une carte graphique mise en veille par Windows affiche « En veille », plus « Capteurs sans réponse ».
-- Le nœud RAM du radar reste calme quand la mémoire ne change pas.
-- Annuler un arrêt de Windows ne ferme plus NexusWpp ; meilleure détection des NPU, des réseaux virtuels et des cartes retirées.
+- Confidentialité : NexusWpp désactive dans WebView2, le composant d'affichage de Microsoft, l'envoi des rapports de plantage et la vérification de réputation SmartScreen. La description explique ce que ce composant fait de lui-même.
+- Corrigé : avec un commutateur Hyper-V externe, la carte réseau affiche la vraie carte et son trafic.
+- Corrigé : cinq disques et plus restent lisibles, même sur un petit écran.
+- Corrigé : la date s'affiche dans la langue de l'interface.
 
 ---
 
@@ -83,7 +81,7 @@ In the center, a radar links every component to the logo, with data packets flow
 
 Switch your Windows power mode with one click, right on the wallpaper. From the notification area icon, replace the center logo with your own image, or quit the app.
 
-Privacy: everything is measured locally. No account, no ads, no data collected or sent. The only network use is a ping to 1.1.1.1 or 8.8.8.8 to measure internet latency.
+Privacy: everything is measured locally. No account, no ads. NexusWpp collects and sends no data; it only uses a ping to 1.1.1.1 or 8.8.8.8 to measure internet latency. The display relies on WebView2, a Microsoft component: it updates itself, sends Microsoft required diagnostic data, and optional data only if your Windows "Diagnostic data" setting allows it.
 
 ### Features
 
@@ -98,18 +96,16 @@ Privacy: everything is measured locally. No account, no ads, no data collected o
 - Customizable center logo with your own image
 - Last 60 seconds of history drawn faintly in every card
 - Adapts to every resolution, display scaling and portrait mode
-- Starts with Windows; no account, no ads, no data sent
+- Starts with Windows; no account, no ads, measured on your PC
 - English or French interface, following your Windows language
 
 ### Keywords (7 max)
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.8.0)
+### What's new in this version (1.1.9.0)
 
-- Fixed: the wallpaper stays live in a Remote Desktop session, even when the PC's own screen is off.
-- Fixed: GPU load also counts compute and video work (local AI, rendering, encoding), and an NVIDIA card at full load reads 100 %.
-- Fixed: "Top over 10 min" no longer names a program that ran for a few seconds.
-- Laptops: a graphics card put to sleep by Windows reads "Asleep" instead of "Sensors not responding".
-- The radar's RAM node stays calm while the memory does not change.
-- Cancelling a Windows shutdown no longer closes NexusWpp; better detection of NPUs, virtual networks and removed cards.
+- Privacy: in WebView2, Microsoft's display component, NexusWpp turns off the sending of crash reports and the SmartScreen reputation check. The description says what this component does on its own.
+- Fixed: with a Hyper-V external switch, the network card shows the real adapter and its traffic.
+- Fixed: five disks and more stay readable, even on a small screen.
+- Fixed: the date is shown in the language of the interface.

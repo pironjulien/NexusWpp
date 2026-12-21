@@ -854,7 +854,8 @@ function fitCardTitles(force = false) {
         + "|" + (acceleratorRow ? acceleratorRow.className : "");
     if (!force && key === cardTitleKey) return;
     cardTitleKey = key;
-    const titles = all.filter(title => title.getClientRects().length > 0);
+    // A narrow disk card shows its short title (size 0 here, style.css): it neither sets nor limits the size of the others.
+    const titles = all.filter(title => title.getClientRects().length > 0 && parseFloat(getComputedStyle(title).fontSize) > 0);
     // Measured with the widest text each title can take (see the GPU clock), on the full width of
     // the heading: a status badge wraps under the title rather than shrinking every title.
     const shown = titles.map(title => title.textContent);
@@ -1140,6 +1141,8 @@ function updateDiskCard(view, disk, index, track) {
     if (temperature) view.title.dataset.hasTemperature = "1";
     const title = base + (temperature ? ` · ${temperature} °C` : "");
     if (view.title.textContent !== title) view.title.textContent = title;
+    const short = `${disk.rotational ? "HDD" : "SSD"} ${String(disk.drive || "").split(" ")[0]}`.trim();
+    if (view.title.dataset.short !== short) view.title.dataset.short = short;
     const fitText = view.title.dataset.hasTemperature ? `${base} · 88 °C` : base;
     if (view.title.dataset.fitText !== fitText) view.title.dataset.fitText = fitText;
     pushCardHistory(view.card.id, disk.utilization);

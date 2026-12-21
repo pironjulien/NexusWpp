@@ -99,10 +99,12 @@ namespace DesktopHtmlHost
                 {
                     var received = perf.Instances(PdhReceived);
                     var sent = perf.Instances(PdhSent);
-                    if (received != null && sent != null)
+                    // An adapter without its own counter (a virtual switch) is read from the interface table below:
+                    // no matching row is not a rate of zero.
+                    if (received != null && sent != null && SumKBps(received, out long rx) && SumKBps(sent, out long tx))
                     {
-                        RxKBps = SumKBps(received);
-                        TxKBps = SumKBps(sent);
+                        RxKBps = rx;
+                        TxKBps = tx;
                         return;
                     }
                 }
@@ -123,14 +125,17 @@ namespace DesktopHtmlHost
             previousBytesMs = -1;
         }
 
-        long SumKBps(List<KeyValuePair<string, double>> rows)
+        // False when adapters are counted and none of them has a row.
+        bool SumKBps(List<KeyValuePair<string, double>> rows, out long kilobytes)
         {
             var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var adapter in adapters) wanted.Add(adapter.PdhInstance);
             double total = 0;
+            bool matched = wanted.Count == 0;
             foreach (var row in rows)
-                if (wanted.Contains(row.Key)) total += Math.Max(0, row.Value);
-            return (long)(total / 1024.0);
+                if (wanted.Contains(row.Key)) { total += Math.Max(0, row.Value); matched = true; }
+            kilobytes = (long)(total / 1024.0);
+            return matched;
         }
 
         void UpdateFromInterfaceCounters()
@@ -139,13 +144,12 @@ namespace DesktopHtmlHost
             double seconds = previousBytesMs < 0 ? 0 : (now - previousBytesMs) / 1000.0;
             var current = new Dictionary<string, long[]>();
             long rx = 0, tx = 0;
-            var counted = new HashSet<string>();
+            var counted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var adapter in adapters) counted.Add(adapter.Id);
-            foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
+            foreach (var ni in InterfaceTable.Read())
             {
-                if (!counted.Contains(ni.Id) || ni.OperationalStatus != OperationalStatus.Up) continue;
-                var stats = ni.GetIPStatistics();
-                var bytes = new[] { stats.BytesReceived, stats.BytesSent };
+                if (!ni.Up || !counted.Contains(ni.Id)) continue;
+                var bytes = new[] { ni.BytesReceived, ni.BytesSent };
                 current[ni.Id] = bytes;
                 long[]? before;
                 if (previousBytes.TryGetValue(ni.Id, out before))
@@ -192,6 +196,10 @@ namespace DesktopHtmlHost
                     ni.Speed > 0 ? Math.Max(1, ni.Speed / 1000000L) : 0));
             }
 
+            // Behind a Hyper-V external switch, the physical card has no address of its own and .NET does not report it as
+            // connected: the interface table of Windows does.
+            if (!found.Exists(a => a.Physical && a.HasAddress && a.HasGateway)) AddUplinks(found, InterfaceTable.Read());
+
             Candidate? link = ChooseIdentity(found, out Candidate? addressed);
             adapters = found.Where(a => a.Physical || a == link).Select(a => new Adapter { Id = a.Id, PdhInstance = PdhInstanceName(a.Description) }).ToList();
             Ip = addressed?.Ipv4 ?? addressed?.Ipv6 ?? "";
@@ -200,6 +208,18 @@ namespace DesktopHtmlHost
             Name = link?.Description ?? "";
             Type = link == null ? "none" : link.WiFi ? "Wi-Fi" : "Ethernet";
             LinkSpeedMbps = link?.LinkMbps ?? 0;
+        }
+
+        // Connected hardware adapters missing from the list, without address.
+        internal static void AddUplinks(List<Candidate> found, IEnumerable<InterfaceTable.Row> table)
+        {
+            foreach (var row in table)
+            {
+                if (!row.Hardware || !row.Up || !row.Connected || !IsCountedAdapter((NetworkInterfaceType)row.Type, row.Description, row.Alias) ||
+                    found.Exists(a => a.Id.Equals(row.Id, StringComparison.OrdinalIgnoreCase))) continue;
+                found.Add(new Candidate(row.Id, row.Description, row.Type == (int)NetworkInterfaceType.Wireless80211, true, null, null, null, false,
+                    row.LinkMbps));
+            }
         }
 
         // One adapter that is up. Physical: counted in the traffic (IsCountedAdapter).
@@ -303,6 +323,55 @@ namespace DesktopHtmlHost
                 if (listPtr != IntPtr.Zero) { try { WlanApi.WlanFreeMemory(listPtr); } catch { } }
                 if (handle != IntPtr.Zero) { try { _ = WlanApi.WlanCloseHandle(handle, IntPtr.Zero); } catch { } }
             }
+        }
+    }
+
+    // Every network interface of Windows (GetIfTable2, about 2 ms), bound to IP or not. .NET only reports the state and the
+    // traffic of the interfaces bound to IP.
+    internal static unsafe partial class InterfaceTable
+    {
+        internal sealed record Row(string Id, string Alias, string Description, int Type, bool Hardware, bool Up, bool Connected,
+            long LinkMbps, long BytesReceived, long BytesSent);
+
+        [LibraryImport("iphlpapi.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        private static partial int GetIfTable2(out byte* table);
+        [LibraryImport("iphlpapi.dll")]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        private static partial void FreeMibTable(byte* memory);
+
+        // MIB_IF_TABLE2: count (4), padding (4), then MIB_IF_ROW2 entries.
+        private const int RowSize = 1352, GuidAt = 12, AliasAt = 28, DescriptionAt = 542, TextLength = 257, TypeAt = 1128, FlagsAt = 1152,
+            OperStatusAt = 1156, MediaStateAt = 1164, TransmitSpeedAt = 1192, ReceivedAt = 1208, SentAt = 1280;
+
+        internal static List<Row> Read()
+        {
+            var rows = new List<Row>();
+            if (GetIfTable2(out byte* table) != 0 || table == null) return rows;
+            try
+            {
+                int count = *(int*)table;
+                for (int i = 0; i < count; i++)
+                {
+                    byte* row = table + 8 + (long)i * RowSize;
+                    byte flags = row[FlagsAt]; // bit 0 hardware interface, bit 1 filter interface
+                    if ((flags & 2) != 0) continue;
+                    ulong speed = *(ulong*)(row + TransmitSpeedAt); // all ones when the driver does not know it
+                    rows.Add(new Row((*(Guid*)(row + GuidAt)).ToString("B").ToUpperInvariant(), Text(row + AliasAt), Text(row + DescriptionAt),
+                        *(int*)(row + TypeAt), (flags & 1) != 0, *(int*)(row + OperStatusAt) == 1, *(int*)(row + MediaStateAt) == 1,
+                        speed == ulong.MaxValue ? 0 : (long)(speed / 1000000UL),
+                        *(long*)(row + ReceivedAt), *(long*)(row + SentAt)));
+                }
+            }
+            finally { FreeMibTable(table); }
+            return rows;
+        }
+
+        private static string Text(byte* text)
+        {
+            var span = new ReadOnlySpan<char>(text, TextLength);
+            int end = span.IndexOf('\0');
+            return new string(end < 0 ? span : span.Slice(0, end));
         }
     }
 

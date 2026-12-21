@@ -156,7 +156,8 @@ const NexusI18n = (() => {
     const lang = detect();
     const table = STRINGS[lang];
     const systemLocale = navigator.language || "";
-    const locale = lang === "fr" ? "fr-FR" : (systemLocale && !systemLocale.toLowerCase().startsWith("fr") ? systemLocale : "en-US");
+    // An English date in the order of an English system ("22 DECEMBER" in Britain), never in a third language.
+    const locale = lang === "fr" ? "fr-FR" : (systemLocale.toLowerCase().startsWith("en") ? systemLocale : "en-US");
 
     function t(key, vars) {
         let text = table[key] !== undefined ? table[key] : STRINGS.fr[key];

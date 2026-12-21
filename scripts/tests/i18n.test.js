@@ -26,4 +26,12 @@ const missing = [...used].filter(key => !(key in STRINGS.fr) || !(key in STRINGS
 assert.deepEqual(missing, [], 'keys used by the page but not translated');
 const unused = fr.filter(key => !used.has(key) && !key.startsWith('unit.'));
 assert.deepEqual(unused, [], 'translated keys no longer used by the page');
+// The date speaks the language of the interface, whatever the language of Windows.
+const date = new Date(2026, 11, 22);
+for (const [language, expected] of [['de-DE', 'TUESDAY, DECEMBER 22, 2026'], ['th-TH', 'TUESDAY, DECEMBER 22, 2026'], ['en-GB', /^TUESDAY,? 22 DECEMBER 2026$/], ['fr-CA', 'MARDI 22 DÉCEMBRE 2026']]) {
+    Object.defineProperty(globalThis, 'navigator', { value: { language }, configurable: true });
+    delete require.cache[require.resolve(path.join(root, 'i18n.js'))];
+    const text = require(path.join(root, 'i18n.js')).formatDate(date);
+    if (expected instanceof RegExp) assert.match(text, expected); else assert.equal(text, expected, language);
+}
 console.log(`PASS ${fr.length} interface texts in French and English, ${used.size} used by the page`);

@@ -213,7 +213,6 @@ namespace DesktopHtmlHost
             {
                 perf.Add(path);
             }
-            // System drive activity: same semantics as the former raw WMI LogicalDisk differencing.
             if (!perf.Add(PdhThermalZones)) cpuThermalPerfUnavailable = true;
             coreBusyTimeAvailable = perf.Add(PdhCoreBusyTime);
             diskCountersAvailable = perf.Add(PdhDiskRead) & perf.Add(PdhDiskWrite) & perf.Add(PdhDiskIdle) & perf.Add(PdhDiskLatency);

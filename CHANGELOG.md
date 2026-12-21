@@ -7,6 +7,27 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.9.0] - 2026-12-22
+
+### Security
+- WebView2, the Microsoft component that displays the page, no longer sends its crash reports to Microsoft nor checks the
+  reputation of sites (SmartScreen): only the local page is ever loaded.
+
+### Fixed
+- The privacy statement was wrong: it said that a ping was the only network use. WebView2 has a network activity of its
+  own (its updates, its security lists, required diagnostic data, optional data if Windows allows it), which README and
+  the Store page now say.
+- With a Hyper-V external switch, the network card names the real adapter, Wi-Fi signal included, and shows its traffic.
+  1.1.8.0 no longer said offline, but named the virtual adapter and stayed at 0 KB/s.
+- Five fixed disks and more stay readable: three, then four cards per row, and the smallest cards keep the space used
+  and the drive letter instead of printing their readings over each other.
+- The date is in English when the interface is in English, whatever the language of Windows.
+- Installer: an error message is shown in full, with the path of the log, and an old folder that could not be deleted is
+  named at the end.
+- The packages carry the licences of the components they ship (`THIRD-PARTY-NOTICES.txt`, `LICENSE.txt`).
+- README, ARCHITECTURE and the security audit describe the priority startup task, the disk counters and held readings as
+  they are.
+
 ## [1.1.8.0] - 2026-12-21
 
 ### Security
@@ -902,7 +923,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.8.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.9.0...HEAD
+[1.1.9.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.8.0...v1.1.9.0
 [1.1.8.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.7.0...v1.1.8.0
 [1.1.7.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.6.0...v1.1.7.0
 [1.1.6.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.5.0...v1.1.6.0

@@ -11,3 +11,5 @@ $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath (Join-Path $Destination 'nexuswpp.exe'))) {
     throw "Publishing NexusWpp failed. dotnet publish exited with code $LASTEXITCODE."
 }
+
+& (Join-Path $PSScriptRoot 'third_party_notices.ps1') -Destination $Destination

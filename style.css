@@ -1,4 +1,4 @@
-﻿/* Modern, Premium Gaming Dashboard CSS Design System - Version 4 (Apple Frosted Glass) */
+/* Modern, Premium Gaming Dashboard CSS Design System - Version 4 (Apple Frosted Glass) */
 :root {
     --bg-dark: #040509;
     
@@ -370,6 +370,9 @@ body {
         grid-auto-flow: row;
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    /* Five to eight: still two rows, of three then four cards. */
+    .disk-row:has(> .gauge-card:nth-child(5):not(.card-hidden)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .disk-row:has(> .gauge-card:nth-child(7):not(.card-hidden)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* Windows too small for several disk cards side by side (under 500 x 460 CSS px): the system disk
@@ -1039,3 +1042,25 @@ body {
 
 /* Windows "Animation effects" off: the bars, the gauge rings and the spinners are held or
    snapped by script (see decorativeMotionHeld and valueMotionAllowed). */
+
+/* Many disks on a small screen: a card too small for its four readings keeps its title, its dial and the space used,
+   then the title and the dial alone, instead of printing them over each other. */
+@container gauge (max-height: 110px) and (max-width: 165px) {
+    .disk-row .card-sub-metrics { grid-template-columns: minmax(0, 1fr); }
+    .disk-row .sub-metric:not(:first-child) { display: none; }
+}
+@container gauge (max-height: 70px) and (max-width: 165px) {
+    .disk-row .card-sub-metrics { display: none; }
+}
+/* Too narrow for a model name: "SSD C:" as on the radar, above the dial. */
+@container gauge (max-height: 110px) and (max-width: 110px) {
+    .disk-row .card-heading { grid-row: 1; width: 100%; justify-self: center; }
+    .disk-row .card-heading .gauge-label { font-size: 0 !important; line-height: 0; text-align: center; }
+    .disk-row .card-heading .gauge-label::after { content: attr(data-short); font-size: 10px; line-height: 1.1; letter-spacing: 0.3px; }
+    .disk-row .gauge-slot { grid-row: 2; justify-self: center; width: 100%; height: 100%; }
+    .disk-row .card-sub-metrics { grid-row: 3; }
+}
+@container gauge (max-height: 90px) and (max-width: 110px) {
+    .disk-row .card-sub-metrics { display: none; }
+    .disk-row .gauge-slot { grid-row: 2 / 4; }
+}

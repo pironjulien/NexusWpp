@@ -186,6 +186,12 @@ public sealed class FeatureRegressionTests
         Assert.Equal(physicalBare,NetworkTelemetry.ChooseIdentity([second,physicalBare,external],out addressed));
         Assert.Equal(external,addressed);
         Assert.Equal(second,NetworkTelemetry.ChooseIdentity([wsl,second],out _));
+        // The same through the interface table, as the host builds the list: .NET leaves the enslaved Wi-Fi card out.
+        static InterfaceTable.Row Hardware(string id,int type,bool connected)=>new(id,id,id,type,true,connected,connected,2402,0,0);
+        var listed=new System.Collections.Generic.List<NetworkTelemetry.Candidate>{external,wsl};
+        NetworkTelemetry.AddUplinks(listed,[Hardware("wifi card",71,true),Hardware("unplugged",6,false),Hardware("Bluetooth Device",6,true),new("filter","x","Hyper-V Virtual Switch Extension Adapter",6,false,true,true,10000,0,0)]);
+        var uplink=NetworkTelemetry.ChooseIdentity(listed,out addressed);
+        Assert.True(listed.Count==3 && uplink!.Id=="wifi card" && uplink.WiFi && uplink.LinkMbps==2402 && addressed==external);
         var ipv6=Card("ipv6",true,null,"2001:db8::5",hasGateway:true);
         Assert.Equal(ipv6,NetworkTelemetry.ChooseIdentity([ipv6],out _));
         Assert.Null(NetworkTelemetry.ChooseIdentity([physicalBare,wsl],out addressed));
@@ -378,6 +384,25 @@ public sealed class FeatureRegressionTests
             Assert.True(net.Type=="none" ? net.Name=="" && net.Ip=="" && net.LinkSpeedMbps==0 : net.Name!="" && net.Ip!="","offline network has no invented identity");
             Assert.True(net.RxKBps>=0 && net.TxKBps>=0,"network throughput from PDH is measured");
         }
+    }
+
+    // Offsets of MIB_IF_ROW2, checked against what .NET reports for the same interfaces of this PC.
+    [Fact]
+    public void InterfaceTableMatchesDotNet()
+    {
+        var rows=InterfaceTable.Read();
+        Assert.NotEmpty(rows);
+        int compared=0;
+        foreach(var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()) {
+            if(ni.OperationalStatus!=System.Net.NetworkInformation.OperationalStatus.Up)continue;
+            var row=rows.Find(r=>r.Id.Equals(ni.Id,StringComparison.OrdinalIgnoreCase));
+            Assert.True(row!=null && row.Up && row.Description==ni.Description && row.Alias==ni.Name && row.Type==(int)ni.NetworkInterfaceType,"same identity for "+ni.Description);
+            var stats=ni.GetIPStatistics();
+            Assert.InRange(stats.BytesReceived-row.BytesReceived,0,1L<<30);
+            Assert.InRange(stats.BytesSent-row.BytesSent,0,1L<<30);
+            compared++;
+        }
+        Assert.True(compared>0,"at least the loopback interface is compared");
     }
 
     [Fact]

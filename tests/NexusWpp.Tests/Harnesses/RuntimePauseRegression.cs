@@ -162,9 +162,14 @@ sealed class RuntimePauseRegression : Form
     {
         try
         {
+            // The host's own options and settings.
             var environment = await CoreWebView2Environment.CreateAsync(null,
-                Path.Combine(project, "work", "runtime-pause-test-profile"));
+                Path.Combine(project, "work", "runtime-pause-test-profile"), DesktopHtmlHost.DesktopForm.CreateEnvironmentOptions());
             await view.EnsureCoreWebView2Async(environment);
+            DesktopHtmlHost.DesktopForm.HardenWebView(view.CoreWebView2);
+            if (!DesktopHtmlHost.DesktopForm.CreateEnvironmentOptions().IsCustomCrashReportingEnabled || view.CoreWebView2.Settings.IsReputationCheckingRequired)
+                throw new InvalidOperationException("WebView2 still sends crash data or site reputation checks to Microsoft");
+            Console.WriteLine("PASS WebView2 sends neither crash data nor reputation checks");
             view.CoreWebView2.SetVirtualHostNameToFolderMapping("nexuswpp.local", project, CoreWebView2HostResourceAccessKind.DenyCors);
             view.CoreWebView2.WebMessageReceived += delegate(object? source, CoreWebView2WebMessageReceivedEventArgs message)
             {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows.Forms;
 using System.IO;
 using System.Diagnostics;
@@ -35,14 +35,7 @@ namespace DesktopHtmlHost
 
                 if (webViewEnvironment == null)
                 {
-                    var options = new CoreWebView2EnvironmentOptions();
-                    // CalculateNativeWinOcclusion: Chromium would otherwise mark the wallpaper hidden whenever windows
-                    // cover the whole desktop (two snapped halves) and drop its frame, flashing black when one closes.
-                    // NexusWpp pauses its own work for covered desktops; the composed scene must stay.
-                    options.AdditionalBrowserArguments = "--disable-features=EdgeSidebar,EdgeTranslate,CalculateNativeWinOcclusion";
-                    // The page speaks the user's Windows display language, like the tray menu and the
-                    // settings window (i18n.js: French for French, English otherwise).
-                    options.Language = CultureInfo.CurrentUICulture.Name;
+                    var options = CreateEnvironmentOptions();
                     webViewEnvironment = await CoreWebView2Environment.CreateAsync(null, userDataFolder, options);
                 }
 
@@ -224,6 +217,22 @@ namespace DesktopHtmlHost
         private static bool webViewStartedOnce;
         private bool recoveryRetryQueued;
 
+        // Crash data of the browser component stays on this PC (IsCustomCrashReportingEnabled): nothing is sent to Microsoft.
+        internal static CoreWebView2EnvironmentOptions CreateEnvironmentOptions()
+        {
+            return new CoreWebView2EnvironmentOptions
+            {
+                // CalculateNativeWinOcclusion: Chromium would otherwise mark the wallpaper hidden whenever windows
+                // cover the whole desktop (two snapped halves) and drop its frame, flashing black when one closes.
+                // NexusWpp pauses its own work for covered desktops; the composed scene must stay.
+                AdditionalBrowserArguments = "--disable-features=EdgeSidebar,EdgeTranslate,CalculateNativeWinOcclusion",
+                // The page speaks the user's Windows display language, like the tray menu and the
+                // settings window (i18n.js: French for French, English otherwise).
+                Language = CultureInfo.CurrentUICulture.Name,
+                IsCustomCrashReportingEnabled = true
+            };
+        }
+
         internal enum ProcessFailureAction { LogOnly, Reload, RecreateEnvironment }
 
         // Only a lost browser process needs a new environment. GPU/utility helpers are
@@ -245,7 +254,7 @@ namespace DesktopHtmlHost
 
         // The page is a local, read-only dashboard: no browser UI, no downloads, no permissions,
         // no external schemes, no sub-frames and no form or password memory.
-        private static void HardenWebView(CoreWebView2 core)
+        internal static void HardenWebView(CoreWebView2 core)
         {
             CoreWebView2Settings settings = core.Settings;
             TrySetting(() => settings.AreDefaultContextMenusEnabled = false);
@@ -262,6 +271,8 @@ namespace DesktopHtmlHost
             TrySetting(() => settings.IsGeneralAutofillEnabled = false);
             TrySetting(() => settings.IsPasswordAutosaveEnabled = false);
             TrySetting(() => settings.AreHostObjectsAllowed = false);
+            // SmartScreen checks the reputation of visited sites with Microsoft; only the local page is ever loaded.
+            TrySetting(() => settings.IsReputationCheckingRequired = false);
 
             core.PermissionRequested += (sender, e) => { e.State = CoreWebView2PermissionState.Deny; e.Handled = true; };
             core.DownloadStarting += (sender, e) => { e.Cancel = true; e.Handled = true; };

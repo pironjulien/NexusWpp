@@ -56,6 +56,7 @@ try {
     Check ((Test-Path -LiteralPath (Join-Path $witness 'keep.txt')) -and (Get-Acl -LiteralPath $witness).Sddl -eq $witnessAcl) 'the target of the junction is untouched'
     Check (Test-Path -LiteralPath (Join-Path $installDir 'nexuswpp.exe')) 'nexuswpp.exe is installed'
     Check (Test-Path -LiteralPath (Join-Path $installDir 'index.html')) 'the page is installed'
+    Check ((Get-Item -LiteralPath (Join-Path $installDir 'THIRD-PARTY-NOTICES.txt')).Length -gt 50000 -and (Test-Path -LiteralPath (Join-Path $installDir 'LICENSE.txt'))) 'the licences are installed'
     Check (Test-Path -LiteralPath (Join-Path $installDir 'WebView2Loader.dll')) 'the WebView2 loader is installed'
     Check ((Get-Item -LiteralPath (Join-Path $installDir 'nexuswpp.exe')).VersionInfo.FileVersion -eq $version) "installed host is version $version"
     Check (Test-Path -LiteralPath (Join-Path $installDir 'NexusWppSetup.exe')) 'the installer is kept for uninstallation'

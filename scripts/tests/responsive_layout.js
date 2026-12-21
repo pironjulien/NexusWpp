@@ -30,6 +30,8 @@ window.layoutFixture = function (test) {
         { name: 'WD_BLACK SN850X 2000GB', drive: 'D:', utilization: 12, storagePercent: 48, freeGb: 970.2, totalGb: 1863, readMb: '35.2', writeMb: '4.1', responseTimeMs: 0.4, temp: 41, rotational: false },
         { name: 'ST8000DM004-2U9188', drive: 'E: F:', utilization: 3, storagePercent: 91, freeGb: 670.6, totalGb: 7452, readMb: '0.0', writeMb: '0.0', responseTimeMs: 8.2, temp: 36, rotational: true },
         { name: 'Crucial T705 4TB', drive: 'G:', utilization: 0, storagePercent: 7, freeGb: 3466.3, totalGb: 3726, readMb: '0.0', writeMb: '0.0', responseTimeMs: 0, temp: -1, rotational: false }];
+    // A storage tower: more of the same, one per letter.
+    for (let index = 0; extraDisks.length < 7; index++) extraDisks.push({ ...extraDisks[index], drive: 'HIJK'[index] + ':' });
     stats.disks = [stats.disk, ...extraDisks.slice(0, Math.max(0, (test.disks || 1) - 1))];
     window.layoutExpectedExtraDisks = stats.disks.length - 1;
     // Both forms of the CPU card: with an ACPI thermal zone and without one.
@@ -142,7 +144,7 @@ window.inspectLayout = function () {
         }
     }
     // Every card title has the same size (the iGPU and NPU titles used to be smaller).
-    const titleSizes = new Set([...document.querySelectorAll('.gauge-card .gauge-label')].filter(visible).map(title => getComputedStyle(title).fontSize));
+    const titleSizes = new Set([...document.querySelectorAll('.gauge-card .gauge-label')].filter(visible).map(title => getComputedStyle(title).fontSize).filter(size => size !== '0px')); // 0: short title of a narrow disk card
     if (titleSizes.size > 1) issues.push('card titles differ in size: ' + [...titleSizes].join(', '));
     for (const card of cards.filter(card => card.matches('.gauge-card'))) {
         const badge = card.querySelector('.critical-alert');

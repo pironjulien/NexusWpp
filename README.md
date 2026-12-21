@@ -37,7 +37,7 @@ A live hardware dashboard as your Windows wallpaper: CPU, GPU, NPU, RAM, SSD and
 <tr>
 <td width="33%">🪶 <b>Native Windows app</b><br>No Wallpaper Engine, no Node server, no npm: a .NET host with WebView2, fast at sign-in.</td>
 <td width="33%">🖥️ <b>Multi-screen, FR/EN</b><br>Landscape or portrait, from 1280×720 to 8K, follows the Windows language and starts with your session.</td>
-<td width="33%">🔒 <b>Everything stays local</b><br>No account, no ads, no data collected or sent. Free on the Microsoft Store.</td>
+<td width="33%">🔒 <b>Everything stays local</b><br>No account, no ads; NexusWpp sends no data anywhere. Free on the Microsoft Store.</td>
 </tr>
 </table>
 
@@ -93,7 +93,8 @@ shortcut and restarts the wallpaper. Windows uninstallation uses `C:\nexuswpp\Ne
 
 > [!NOTE]
 > Store (MSIX) and standalone installs are separate. The MSIX package configures Windows startup through a packaged
-> `windows.startupTask`, because the EXE installer's `HKLM\...\Run` entries do not apply to Store/MSIX mode, and the
+> `windows.startupTask` (or, when "Priority startup" is on in the settings, a logon task of your account named
+> `NexusWpp Priority Startup`), because the EXE installer's `HKLM\...\Run` entries do not apply to Store/MSIX mode, and the
 > host registers with the Windows Restart Manager so that the Store can restart NexusWpp after an update. A Store/MSIX
 > installation is updated with a package of the same identity and a higher version number: do not add the EXE
 > deployment to it, as that uses a different location and a different startup mechanism. A single-instance lock means
@@ -145,8 +146,8 @@ appear after at least 90% for five seconds, then disappear at 80% or less for fi
 title, without flickering or jitter. An interruption in readings resets the confirmation.
 
 > [!NOTE]
-> No value is invented. A failed NVIDIA reading immediately invalidates the old values. Missing sensors display "—" and
-> stale data is flagged. Watts represent the entire GPU card, not NexusWpp's consumption; the Windows thermal zone is
+> No value is invented. When a sensor stops answering, its last value stays on screen, greyed, with a badge, and no longer
+> feeds alerts; a sensor that never answered shows "—". Watts represent the entire GPU card, not NexusWpp's consumption; the Windows thermal zone is
 > not a CPU core measurement.
 
 Gauges and bars ease to a new value over 0.5 seconds, stepped by the shared animation clock. Halos, radar and the logo's
@@ -341,8 +342,13 @@ equivalents; any Windows counter we missed.
 
 ## 🔒 Privacy & security
 
-Everything is measured locally. No account, no ads, no data collected or sent; the only network use is a ping to
-1.1.1.1 or 8.8.8.8 to measure internet latency. Data and the WebView2 profile stay in the local user folder.
+Everything is measured locally. No account, no ads; NexusWpp collects and sends no data. Its only network use is a ping
+to 1.1.1.1 or 8.8.8.8 to measure internet latency. Data and the WebView2 profile stay in the local user folder.
+
+The page is displayed by Microsoft Edge WebView2, a Windows component with a network activity of its own: it downloads its
+updates and security lists from Microsoft, and sends Microsoft required diagnostic data, plus optional data only if the
+"Diagnostic data" setting of Windows allows it ([Microsoft's privacy page](https://learn.microsoft.com/microsoft-edge/webview2/concepts/data-privacy)). NexusWpp turns off what an app can turn off: site reputation checks (SmartScreen)
+and the sending of crash reports.
 
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md); the release process is audited in
 [SECURITY_AND_RELEASE_AUDIT.md](SECURITY_AND_RELEASE_AUDIT.md).
@@ -376,4 +382,4 @@ Your AIs (Claude, Codex, Antigravity) at work on your Windows apps, real Chrome 
 
 </div>
 
-License: [AGPL-3.0](LICENSE).
+License: [AGPL-3.0](LICENSE). The packages also carry `THIRD-PARTY-NOTICES.txt`: the licences of WebView2 and .NET.

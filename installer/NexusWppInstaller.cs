@@ -112,12 +112,12 @@ namespace NexusWppInstaller
                             if (uninstall)
                             {
                                 removeInstallDir = Uninstall(form);
-                                form.Complete(true, T("NexusWpp " + ProductVersion + " has been uninstalled.", "NexusWpp " + ProductVersion + " a été désinstallé."), 0);
+                                form.Complete(true, T("NexusWpp " + ProductVersion + " has been uninstalled.", "NexusWpp " + ProductVersion + " a été désinstallé.") + LeftoverMessage(), 0);
                             }
                             else
                             {
                                 bool launched = Install(form);
-                                form.Complete(true, CompletionMessage(launched), 0);
+                                form.Complete(true, CompletionMessage(launched) + LeftoverMessage(), 0);
                             }
                         }
                         catch (Exception ex)
@@ -547,8 +547,25 @@ namespace NexusWppInstaller
             {
                 UnelevatedShell.Execute(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
                     "/d /c rmdir /s /q \"" + aside + "\"", Environment.SystemDirectory, UnelevatedShell.SW_HIDE);
+                for (int i = 0; i < 20 && Directory.Exists(aside); i++) Thread.Sleep(500);
             }
             catch (Exception ex) { Log(aside + " kept (desktop shell unavailable): " + ex.Message); }
+            // Files the user owns but may not delete (an installation under a policy that changes the default owner). Their
+            // rights are not changed here: a planted hard link would open a file of Windows to the user.
+            if (Directory.Exists(aside))
+            {
+                leftoverFolder = aside;
+                Log(aside + " is no longer used and can be deleted.");
+            }
+        }
+
+        // Folder set aside and not deleted, named in the final message.
+        private static string? leftoverFolder;
+
+        private static string LeftoverMessage()
+        {
+            return leftoverFolder == null ? "" : "\r\n\r\n" + T("The old folder " + leftoverFolder + " is no longer used: you can delete it.",
+                "L'ancien dossier " + leftoverFolder + " ne sert plus : vous pouvez le supprimer.");
         }
 
         // Deletes a folder only administrators may write to (checked by the caller); links are removed, not followed.
@@ -1453,9 +1470,27 @@ namespace NexusWppInstaller
             titleLabel.Text = success ? Program.T("Done", "Terminé")
                 : uninstall ? Program.T("Uninstall failed", "Erreur de désinstallation")
                 : Program.T("Installation failed", "Erreur d'installation");
+            MakeRoomForMessage(hideProgress: !success);
             closeButton.Enabled = true;
             closeButton.Focus();
             ControlBox = true;
+        }
+
+        // An error message, or any text too long for its two lines, takes the place of the progress bar, and the window grows until its last line, the path of the
+        // log, is readable.
+        private void MakeRoomForMessage(bool hideProgress)
+        {
+            int gap = closeButton.Height / 2;
+            int needed = statusLabel.GetPreferredSize(new Size(statusLabel.Width, 0)).Height;
+            if (!hideProgress && needed <= statusLabel.Height) return;
+            progressTrack.Visible = percentLabel.Visible = false;
+            int missing = needed - (closeButton.Top - gap - statusLabel.Top);
+            if (missing > 0)
+            {
+                closeButton.Top += missing;
+                ClientSize = new Size(ClientSize.Width, ClientSize.Height + missing);
+            }
+            statusLabel.Height = Math.Max(needed, closeButton.Top - gap - statusLabel.Top);
         }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
