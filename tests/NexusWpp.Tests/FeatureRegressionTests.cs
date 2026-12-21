@@ -10,6 +10,31 @@ public sealed class FeatureRegressionTests
 {
     static readonly string[] NpuKinds={"Neural","Compute"}, NeuralKind={"Neural"}, GraphicsKinds={"3D","Compute","VideoDecode","VideoEncode"};
 
+    static TelemetryCollector.NpuCandidate Device(string name,string classGuid="")=>new(){Name=name,ClassGuid=classGuid};
+
+    // An NPU is found by its Windows device class, whatever its maker calls it; names only serve older drivers.
+    [Theory]
+    [InlineData("Intel(R) AI Boost")]
+    [InlineData("NPU Compute Accelerator Device")]
+    [InlineData("Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU")]
+    [InlineData("A maker's next chip")]
+    public void NpuIsFoundByItsDeviceClass(string name)
+    {
+        var devices=new[]{Device("USB Input Device","{745a17a0-74d3-11d0-b6fe-00a0c90f57da}"),Device(name,TelemetryCollector.ComputeAcceleratorClass.ToUpperInvariant())};
+        Assert.Equal(name,TelemetryCollector.ChooseNpu(devices)?.Name);
+    }
+
+    [Fact]
+    public void NpuFallsBackToNamesAndIgnoresOtherDevices()
+    {
+        Assert.Equal("Intel(R) AI Boost",TelemetryCollector.ChooseNpu([Device("USB Input Device"),Device("Intel(R) AI Boost")])?.Name);
+        Assert.Equal("X NPU",TelemetryCollector.ChooseNpu([Device("Other accelerator",TelemetryCollector.ComputeAcceleratorClass),Device("X NPU",TelemetryCollector.ComputeAcceleratorClass)])?.Name);
+        Assert.Null(TelemetryCollector.ChooseNpu([Device("USB Input Device"),Device("",TelemetryCollector.ComputeAcceleratorClass),Device("HID-compliant input")]));
+        // The real queries run on this PC (syntax and fields); what they return depends on its hardware.
+        Assert.NotNull(TelemetryCollector.QueryNpuCandidates("Win32_PnPSignedDriver","DeviceName","DriverVersion","DriverDate"));
+        Assert.NotNull(TelemetryCollector.QueryNpuCandidates("Win32_PnPEntity","Name",null,null));
+    }
+
     [Fact]
     public void NvidiaSamplesGpuEnginesAndProcessAverages()
     {

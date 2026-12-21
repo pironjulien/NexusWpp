@@ -123,6 +123,41 @@ sealed class RuntimePauseRegression : Form
         Console.WriteLine("PASS " + label);
     }
 
+    // The graphics process stops (display driver update): Chromium empties the canvases and resets their state. The
+    // radar was then drawn smaller, off center, without its background or node bodies, until the app restarted.
+    async Task GraphicsLoss(CoreWebView2Environment environment)
+    {
+        // A fresh page: a canvas read back often is no longer drawn by the GPU, and would lose nothing.
+        startPaused = true;
+        pageReady = false;
+        await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride", "{\"width\":1920,\"height\":1080,\"deviceScaleFactor\":1.5,\"mobile\":false}");
+        view.CoreWebView2.Reload();
+        await Ready();
+        await view.CoreWebView2.ExecuteScriptAsync("window.graphicsRestored=0;canvas.addEventListener('contextrestored',()=>graphicsRestored++);");
+        int killed = 0;
+        foreach (CoreWebView2ProcessInfo info in environment.GetProcessInfos()) // this test's own WebView2 only
+        {
+            if (info.Kind != CoreWebView2ProcessKind.Gpu) continue;
+            using var process = System.Diagnostics.Process.GetProcessById(info.ProcessId);
+            process.Kill();
+            killed++;
+        }
+        if (killed == 0) throw new InvalidOperationException("no graphics process to stop");
+        string restored = "0";
+        for (int i = 0; i < 40 && restored == "0"; i++) { await Task.Delay(250); restored = await view.CoreWebView2.ExecuteScriptAsync("graphicsRestored"); }
+        Console.WriteLine("GRAPHICS LOSS canvas restored " + restored + " time(s) (0: canvas drawn without a GPU on this machine)");
+        const string complete = "canvasDensity>1.3 && Math.abs(ctx.getTransform().a-canvasDensity)<1e-6 && bgCanvas.getContext('2d').getImageData(0,0,bgCanvas.width,bgCanvas.height).data.some((v,i)=>i%4===3&&v>0) && telemetryNodeList.filter(n=>n.offscreenCanvas).every(n=>{const c=n.offscreenCanvas,m=c.width>>1;return c.getContext('2d').getImageData(m,m,1,1).data[3]>200;})";
+        await Check("runtimeSuspended && !canvasFrameTimer && !canvasAnimationFrame && " + complete, "the paused radar is whole again after the graphics process stopped");
+
+        // The same loss made by hand, also exercised where the canvas has no GPU: same image afterwards. The reference is
+        // drawn from fresh caches too, a few times: the first readbacks move the canvas off the GPU, which shifts some pixels.
+        await view.CoreWebView2.ExecuteScriptAsync(@"for(let i=0;i<4;i++){bgCanvas=null;telemetryNodeList.forEach(renderNodeOffscreen);redrawCanvas();window.beforeLoss=canvas.toDataURL();}
+            for(const c of [canvas,bgCanvas,...telemetryNodeList.map(n=>n.offscreenCanvas).filter(Boolean)])c.getContext('2d').reset();
+            window.duringLoss=canvas.toDataURL();canvas.dispatchEvent(new Event('contextrestored'));");
+        await Check("duringLoss!==beforeLoss && canvas.toDataURL()===beforeLoss && " + complete, "a lost canvas is redrawn exactly as it was");
+        await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride", "{}");
+    }
+
     async void Run(object? sender, EventArgs args)
     {
         try
@@ -468,6 +503,10 @@ sealed class RuntimePauseRegression : Form
             Forward(render, button, 0x202);
             await Task.Delay(300);
             await Check("planRequests.join()===" + pressed, "the next click on the panel works at once");
+
+            await Check("npuTitle('Intel(R) AI Boost')==='NPU AI Boost' && npuTitle('NPU Compute Accelerator Device')==='NPU' && npuTitle('Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU')==='NPU Hexagon'", "NPU titles stay short for every maker");
+
+            await GraphicsLoss(environment);
             exitCode = 0;
         }
         catch (Exception error) { Console.Error.WriteLine("FAIL " + error); }

@@ -50,10 +50,10 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.6.0)
+### Nouveautés de cette version (1.1.7.0)
 
-- Corrigé : deux petits traits de couleur n'apparaissent plus au bord droit du radar (vus en 2560 × 1440 à 125 %).
-- Moteur d'affichage à jour : NexusWpp utilise le dernier kit WebView2 de Microsoft (1.0.4402.50).
+- Corrigé : le radar revient entier après une mise à jour du pilote graphique ; il pouvait rester réduit et incomplet jusqu'au redémarrage de NexusWpp.
+- Corrigé : la carte NPU s'affiche aussi sur les PC AMD Ryzen AI et Snapdragon, pas seulement avec un NPU Intel.
 
 ---
 
@@ -101,7 +101,7 @@ Privacy: everything is measured locally. No account, no ads, no data collected o
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.6.0)
+### What's new in this version (1.1.7.0)
 
-- Fixed: two small coloured dashes no longer show at the right edge of the radar (seen at 2560 × 1440 and 125 %).
-- Up-to-date display engine: NexusWpp uses Microsoft's latest WebView2 SDK (1.0.4402.50).
+- Fixed: the radar comes back whole after a graphics driver update; it could stay smaller and incomplete until NexusWpp was restarted.
+- Fixed: the NPU card also shows on AMD Ryzen AI and Snapdragon PCs, not only with an Intel NPU.

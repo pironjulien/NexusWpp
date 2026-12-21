@@ -7,6 +7,17 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.7.0] - 2026-12-21
+
+### Fixed
+- The radar comes back whole after the graphics driver restarts (a driver update, a reset). Windows then empties what
+  the page had drawn and resets its scale: the radar stayed smaller, off center (at 125 % display scaling and above),
+  without its background or the bodies of its nodes, until NexusWpp was restarted. A test stops the graphics process
+  of a real WebView2 and checks the radar afterwards.
+- The NPU card shows on PCs with an AMD Ryzen AI or a Qualcomm Snapdragon NPU. The NPU was looked up by device names
+  that only Intel's matched; it is now found by its Windows device class ("Neural processors" in Device Manager).
+  Checked against the makers' device names, not on such a PC.
+
 ## [1.1.6.0] - 2026-12-16
 
 ### Fixed
@@ -854,7 +865,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.6.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.7.0...HEAD
+[1.1.7.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.6.0...v1.1.7.0
 [1.1.6.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.5.0...v1.1.6.0
 [1.1.5.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.4.0...v1.1.5.0
 [1.1.4.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.3.0...v1.1.4.0

@@ -507,45 +507,7 @@ namespace DesktopHtmlHost
 
                 ReadVideoControllers();
 
-                using (var searcher = new ManagementObjectSearcher("SELECT DeviceName, DriverVersion, DriverDate FROM Win32_PnPSignedDriver WHERE DeviceName LIKE '%AI Boost%' OR DeviceName LIKE '%Neural%' OR DeviceName LIKE '%VPU%' OR DeviceName LIKE '%Inference%'"))
-                {
-                    foreach (ManagementObject obj in searcher.Get())
-                    {
-                        object? nameVal = obj["DeviceName"];
-                        object? driverVerVal = obj["DriverVersion"];
-                        object? dateRawVal = obj["DriverDate"];
-                        string name = nameVal?.ToString() ?? "";
-                        if (!IsLikelyNpuDeviceName(name))
-                        {
-                            continue;
-                        }
-
-                        NpuName = name;
-                        NpuDetected = true;
-                        NpuDriver = driverVerVal?.ToString() ?? "";
-                        NpuDriverDate = WmiDate(dateRawVal);
-                        break;
-                    }
-                }
-
-
-                if (!NpuDetected)
-                {
-                    using (var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_PnPEntity WHERE Name LIKE '%AI Boost%' OR Name LIKE '%Neural%' OR Name LIKE '%VPU%' OR Name LIKE '%Inference%'"))
-                    {
-                        foreach (ManagementObject obj in searcher.Get())
-                        {
-                            object? nameVal = obj["Name"];
-                            string name = nameVal?.ToString() ?? "";
-                            if (IsLikelyNpuDeviceName(name))
-                            {
-                                NpuName = name;
-                                NpuDetected = true;
-                                break;
-                            }
-                        }
-                    }
-                }
+                DiscoverNpuDevice();
             }
             catch (Exception ex)
             {
@@ -752,7 +714,63 @@ namespace DesktopHtmlHost
             return cachedCpuTempC;
         }
 
-        private static bool IsLikelyNpuDeviceName(string name)
+        // Device setup class of the compute accelerators ("Neural processors" in Device Manager): every NPU driver
+        // of the Microsoft Compute Driver Model declares it, whatever the maker calls its device ("Intel(R) AI Boost",
+        // AMD's "NPU Compute Accelerator Device", Qualcomm's "... Hexagon(TM) NPU").
+        internal const string ComputeAcceleratorClass = "{f01a9d53-3ff6-48d2-9f97-c8a7004be10c}";
+
+        internal sealed class NpuCandidate
+        {
+            internal string Name = "", ClassGuid = "", Driver = "", DriverDate = "";
+        }
+
+        // A device of the accelerator class first, by preference one named as an NPU; else a device named as an NPU
+        // (drivers older than that class). Null when there is none.
+        internal static NpuCandidate? ChooseNpu(IReadOnlyCollection<NpuCandidate> devices)
+        {
+            var named = devices.Where(d => !string.IsNullOrWhiteSpace(d.Name)).ToList();
+            var accelerators = named.Where(d => d.ClassGuid.Equals(ComputeAcceleratorClass, StringComparison.OrdinalIgnoreCase)).ToList();
+            return accelerators.FirstOrDefault(d => IsLikelyNpuDeviceName(d.Name)) ?? accelerators.FirstOrDefault()
+                ?? named.FirstOrDefault(d => IsLikelyNpuDeviceName(d.Name));
+        }
+
+        private void DiscoverNpuDevice()
+        {
+            NpuCandidate? npu = ChooseNpu(QueryNpuCandidates("Win32_PnPSignedDriver", "DeviceName", "DriverVersion", "DriverDate"))
+                ?? ChooseNpu(QueryNpuCandidates("Win32_PnPEntity", "Name", null, null));
+            if (npu == null) return;
+            NpuName = npu.Name;
+            NpuDetected = true;
+            NpuDriver = npu.Driver;
+            NpuDriverDate = npu.DriverDate;
+        }
+
+        private static readonly string[] NpuNameWords = { "AI Boost", "Neural", "VPU", "Inference" };
+
+        // The names only narrow the query; ChooseNpu decides. No '%NPU%' here: it also matches every "Input" device.
+        internal static List<NpuCandidate> QueryNpuCandidates(string table, string nameField, string? versionField, string? dateField)
+        {
+            var devices = new List<NpuCandidate>();
+            string fields = nameField + ", ClassGuid" + (versionField == null ? "" : ", " + versionField) + (dateField == null ? "" : ", " + dateField);
+            string filter = "ClassGuid = '" + ComputeAcceleratorClass + "'" +
+                string.Concat(NpuNameWords.Select(word => " OR " + nameField + " LIKE '%" + word + "%'"));
+            using (var searcher = new ManagementObjectSearcher("SELECT " + fields + " FROM " + table + " WHERE " + filter))
+            {
+                foreach (ManagementObject obj in searcher.Get())
+                {
+                    devices.Add(new NpuCandidate
+                    {
+                        Name = obj[nameField]?.ToString() ?? "",
+                        ClassGuid = obj["ClassGuid"]?.ToString() ?? "",
+                        Driver = versionField == null ? "" : obj[versionField]?.ToString() ?? "",
+                        DriverDate = dateField == null ? "" : WmiDate(obj[dateField])
+                    });
+                }
+            }
+            return devices;
+        }
+
+        internal static bool IsLikelyNpuDeviceName(string name)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -763,12 +781,7 @@ namespace DesktopHtmlHost
             return lower.Contains("ai boost") ||
                    lower.Contains("neural") ||
                    lower.Contains("inference") ||
-                   lower.Contains(" vpu") ||
-                   lower.Contains("(vpu") ||
-                   lower == "npu" ||
-                   lower.StartsWith("npu ", StringComparison.Ordinal) ||
-                   lower.Contains(" npu ") ||
-                   lower.Contains("(npu");
+                   System.Text.RegularExpressions.Regex.IsMatch(lower, @"\b[nv]pu\b");
         }
 
         private string DiscoverNpuLuid()

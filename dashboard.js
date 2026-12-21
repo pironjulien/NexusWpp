@@ -568,7 +568,7 @@ function updateDOM(stats) {
     // 6. Card titles: kind + short model name ("GPU RTX 4080 SUPER · 1245 MHz", "RAM DDR5 · 6400 MT/s");
     // the size and use of each part are in the card itself.
     if (stats.cpu.name && specCpuName) specCpuName.textContent = titleWithKind("CPU", stats.cpu.name);
-    if (npuStats.name && specNpuName) specNpuName.textContent = titleWithKind("NPU", npuStats.name);
+    if (npuStats.name && specNpuName) specNpuName.textContent = npuTitle(npuStats.name);
     if (stats.gpu.name && specGpuName) {
         const gpuBase = titleWithKind("GPU", stats.gpu.name);
         const gpuTitle = gpuBase + (gpuCoreClock ? ` · ${gpuCoreClock} MHz` : "");
@@ -817,6 +817,15 @@ function titleWithKind(kind, name) {
     let words = model(shortModelName(name));
     if (!words.length) words = model(String(name).replace(/\s*(\((R|TM|C)\)|[®™©])/gi, " ").replace(/(^|\s)Graphics(?=\s|$)/gi, " ").replace(/\s+/g, " ").trim());
     return [kind, ...words].join(" ");
+}
+
+// "Intel(R) AI Boost" -> "NPU AI Boost", "Snapdragon(R) X Elite - X1E80100 - Qualcomm(R) Hexagon(TM) NPU" ->
+// "NPU Hexagon", and AMD's "NPU Compute Accelerator Device", which names no model -> "NPU": every title takes the size
+// of the longest one, so a long device name would shrink them all.
+function npuTitle(name) {
+    if (/\bHexagon\b/i.test(name)) return "NPU Hexagon";
+    if (/^\s*NPU Compute Accelerator Device\s*$/i.test(name)) return "NPU";
+    return titleWithKind("NPU", name);
 }
 
 // One size for every card title (the iGPU and NPU titles had a fixed 13 px of their own): the

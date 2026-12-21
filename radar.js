@@ -62,6 +62,17 @@ function onCanvasMetricsChange() {
 }
 window.addEventListener("resize", onCanvasMetricsChange);
 
+// The graphics process can stop (display driver update or reset): Chromium then gives the radar an empty
+// canvas with a default state, and the pre-rendered background and node bodies are lost with it.
+function restoreCanvasAfterLoss() {
+    ctx.setTransform(canvasDensity, 0, 0, canvasDensity, 0, 0);
+    bgCanvas = null;
+    telemetryNodeList.forEach(renderNodeOffscreen);
+    canvasHasRendered = false;
+    redrawCanvas();
+}
+canvas.addEventListener("contextrestored", restoreCanvasAfterLoss);
+
 // SOTA ResizeObserver to guarantee perfect circular aspect ratio under any layout dynamic shifts
 if (canvas.parentElement && typeof ResizeObserver !== 'undefined') {
     const resizeObserver = new ResizeObserver(onCanvasMetricsChange);
