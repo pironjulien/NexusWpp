@@ -856,6 +856,12 @@ function fitCardTitles(force = false) {
     cardTitleKey = key;
     // A narrow disk card shows its short title (size 0 here, style.css): it neither sets nor limits the size of the others.
     const titles = all.filter(title => title.getClientRects().length > 0 && parseFloat(getComputedStyle(title).fontSize) > 0);
+    // Not measured here, it keeps its whole name (read by screen readers).
+    all.forEach(title => {
+        if (!title.dataset.cut || titles.includes(title)) return;
+        delete title.dataset.cut;
+        title.textContent = diskTitleText(title);
+    });
     // Measured with the widest text each title can take (see the GPU clock), on the full width of
     // the heading: a status badge wraps under the title rather than shrinking every title.
     const shown = titles.map(title => title.textContent);
@@ -880,7 +886,34 @@ function fitCardTitles(force = false) {
     // A title still too long, at 8 px on very small windows or beside the badge of a short card
     // (whose heading stays on one row), wraps between words instead of being cut.
     titles.forEach(title => { if (titleFitRatio(title) < 1) title.classList.add("title-wraps"); });
-    titles.forEach((title, index) => { if (title.textContent !== shown[index]) title.textContent = shown[index]; });
+    titles.forEach((title, index) => {
+        if (title.dataset.base) shortenDiskTitle(title);
+        const text = title.dataset.base ? diskTitleText(title) : shown[index];
+        if (title.textContent !== text) title.textContent = text;
+    });
+}
+
+// A long model name that would run over the readings of a small disk card loses its last words, only as many as needed;
+// the temperature always stays ("SSD Western Digital… · 48 °C").
+function diskTitleText(title) {
+    return (title.dataset.cut || title.dataset.base) + (title.dataset.suffix || "");
+}
+function shortenDiskTitle(title) {
+    delete title.dataset.cut;
+    if (!title.classList.contains("title-wraps")) return;
+    const card = title.closest(".gauge-card"), metrics = [...card.querySelectorAll(".sub-metric")];
+    const crowded = () => {
+        const text = title.getBoundingClientRect(), edge = card.getBoundingClientRect();
+        return text.top < edge.top || text.bottom > edge.bottom || metrics.map(metric => metric.getBoundingClientRect()).some(reading =>
+            reading.height > 0 && (reading.bottom > edge.bottom + 1 || (reading.top < text.bottom - 1 && reading.right > text.left + 1)));
+    };
+    const words = title.dataset.base.split(" "), suffix = title.dataset.hasTemperature ? " · 88 °C" : "";
+    for (let count = words.length; crowded(); ) {
+        // Shorter does not help: the whole name stays.
+        if (--count < 2) { delete title.dataset.cut; return; }
+        title.dataset.cut = words.slice(0, count).join(" ") + "…";
+        title.textContent = title.dataset.cut + suffix;
+    }
 }
 const cardTitleObserver = typeof ResizeObserver === "function" ? new ResizeObserver(() => fitCardTitles(true)) : null;
 if (cardTitleObserver) document.querySelectorAll(".gauge-card").forEach(card => cardTitleObserver.observe(card));
@@ -1139,7 +1172,10 @@ function updateDiskCard(view, disk, index, track) {
     const base = disk.name ? titleWithKind(disk.rotational ? "HDD" : "SSD", diskModelName(disk.name)) : "SSD";
     const temperature = NexusTelemetry.valid(disk.temp) && disk.temp > 0 ? disk.temp : 0;
     if (temperature) view.title.dataset.hasTemperature = "1";
-    const title = base + (temperature ? ` · ${temperature} °C` : "");
+    if (view.title.dataset.base !== base) { view.title.dataset.base = base; delete view.title.dataset.cut; }
+    const suffix = temperature ? ` · ${temperature} °C` : "";
+    if (view.title.dataset.suffix !== suffix) view.title.dataset.suffix = suffix;
+    const title = diskTitleText(view.title);
     if (view.title.textContent !== title) view.title.textContent = title;
     const short = `${disk.rotational ? "HDD" : "SSD"} ${String(disk.drive || "").split(" ")[0]}`.trim();
     if (view.title.dataset.short !== short) view.title.dataset.short = short;

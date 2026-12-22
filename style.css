@@ -1043,12 +1043,6 @@ body {
 /* Windows "Animation effects" off: the bars, the gauge rings and the spinners are held or
    snapped by script (see decorativeMotionHeld and valueMotionAllowed). */
 
-/* A long model name beside the small dial of a disk card: three lines at most, the height of the dial. More lines ran
-   over the readings ("Western Digital Ultrastar DC HC560 Enterprise"). */
-@container gauge (max-height: 160px) and (max-width: 219px) {
-    .disk-row .card-heading .gauge-label.title-wraps { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-}
-
 /* Many disks on a small screen. Where the four readings do not fit, and only there, a disk card keeps its title, its
    dial and the space used, then its title and its dial. The limits are measured: content sizes at which the readings
    were clipped or printed over the title, on 45 screen formats with 1 to 8 disks. The layout test checks both ways:

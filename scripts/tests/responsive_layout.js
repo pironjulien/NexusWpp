@@ -34,7 +34,8 @@ window.layoutFixture = function (test) {
     for (let index = 0; extraDisks.length < 7; index++) extraDisks.push({ ...extraDisks[index], drive: 'HIJK'[index] + ':' });
     stats.disks = [stats.disk, ...extraDisks.slice(0, Math.max(0, (test.disks || 1) - 1))];
     if (test.longNames) {
-        const names = ['Western Digital Ultrastar DC HC560 Enterprise', 'Samsung SSD 9100 PRO with Heatsink', 'KINGSTON FURY Renegade G5 NVMe'];
+        const names = ['Western Digital Ultrastar DC HC560 Enterprise', 'Samsung SSD 9100 PRO with Heatsink', 'KINGSTON FURY Renegade G5 NVMe',
+            'Samsung SSD 990 PRO 2TB', 'WD_BLACK SN850X 2000GB'];
         stats.disks = stats.disks.map((disk, index) => ({ ...disk, name: names[index % names.length] }));
         stats.disk = stats.disks[0];
     }
@@ -123,6 +124,17 @@ window.inspectLayout = function () {
         if (!diskCards.some(crowded)) issues.push('disk cards: readings hidden though they fit in every card');
         for (const [index, text] of removed.reverse()) sheet.insertRule(text, index);
     }
+    // A disk title keeps its temperature, and loses words only where the whole name would run over the readings.
+    for (const card of cards.filter(card => card.matches('.disk-row > .gauge-card'))) {
+        const title = card.querySelector('.gauge-label');
+        if (!title.textContent.endsWith(title.dataset.suffix)) issues.push(name(title) + ': temperature cut');
+        if (!title.dataset.cut) continue;
+        const text = title.textContent;
+        title.textContent = title.dataset.fitText;
+        if (!crowded(card)) issues.push(name(title) + ': name cut though it fits');
+        title.textContent = text;
+        if (crowded(card)) issues.push(name(title) + ': name still over the readings');
+    }
     for (const element of cards) {
         if (!inside(rect(element), viewport)) issues.push(name(element) + ': outside viewport');
     }
@@ -139,9 +151,7 @@ window.inspectLayout = function () {
         if (element.matches('.gauge-label, .critical-alert, .settings-button, .sub-metric .lbl, .sub-metric .val, .btn-lbl, .clock-date, .clock-mb, .clock-battery')) {
             const range = document.createRange();
             range.selectNodeContents(element);
-            // A long disk name is cut after three lines on purpose (style.css).
-            const clamped = getComputedStyle(element).webkitLineClamp !== 'none';
-            for (const line of clamped ? [] : range.getClientRects()) {
+            for (const line of range.getClientRects()) {
                 if (!inside(line, bounds, 2)) { issues.push(name(element) + ': text overflow'); break; }
             }
         }

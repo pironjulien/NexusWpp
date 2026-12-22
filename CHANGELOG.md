@@ -9,7 +9,7 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ### Fixed
 - A very long disk name no longer runs over the readings of its card, with five disks and more on a small desktop: it
-  stops after three lines.
+  loses its last words, only where the whole name does not fit, and the temperature always stays.
 
 ## [1.1.11.0] - 2026-12-22
 
