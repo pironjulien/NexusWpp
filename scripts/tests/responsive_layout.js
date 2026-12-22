@@ -96,6 +96,12 @@ window.inspectLayout = function () {
     const frame = rect(document.querySelector('.layout-frame'));
     const extraDisks = frame.width > 500 && frame.height > 460 ? (window.layoutExpectedExtraDisks || 0) : 0;
     if (cards.length !== window.layoutExpectedCards + 1 + extraDisks) issues.push('missing hardware cards');
+    // Readings are only dropped where they do not fit: never with four disks or fewer from 1280 x 720 up.
+    if (frame.width >= 1280 && frame.height >= 720 && extraDisks <= 3) {
+        for (const card of cards.filter(card => card.closest('.disk-row'))) {
+            if ([...card.querySelectorAll('.sub-metric')].filter(visible).length !== 4) issues.push(name(card) + ': readings hidden');
+        }
+    }
     for (const element of cards) {
         if (!inside(rect(element), viewport)) issues.push(name(element) + ': outside viewport');
     }

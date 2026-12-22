@@ -29,6 +29,17 @@ namespace DesktopHtmlHost
         readonly LogoPreview preview = new LogoPreview();
         readonly Button chooseButton, resetButton;
         readonly Label status;
+        readonly Label startupNote;
+
+        // With Priority startup, the logon task launches NexusWpp and the Windows page shows it off, without effect.
+        internal static string StartupNoteText(bool priority)
+        {
+            return priority
+                ? L("Le démarrage prioritaire lance NexusWpp. Décochez-le pour gérer le démarrage dans Paramètres > Applications > Démarrage.",
+                    "Priority startup launches NexusWpp. Clear it to manage startup in Settings > Apps > Startup.")
+                : L("NexusWpp démarre avec Windows, réglable dans Paramètres > Applications > Démarrage.",
+                    "NexusWpp starts with Windows; change it in Settings > Apps > Startup.");
+        }
 
         [LibraryImport("dwmapi.dll")]
         private static partial int DwmSetWindowAttribute(IntPtr hwnd, int attribute, in int value, int size);
@@ -102,8 +113,8 @@ namespace DesktopHtmlHost
             var versionLabel = new Label { Name = "version", Text = "Version " + NexusWpp.ReleaseVersion.Value + (Program.IsPackaged ? " · Microsoft Store" : ""),
                 ForeColor = Ink, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(2, 12, 0, 0) };
             var startupNote = new Label { Name = "startupNote", ForeColor = Muted, AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(2, 8, 0, 10),
-                Text = L("NexusWpp démarre avec Windows, réglable dans Paramètres > Applications > Démarrage.",
-                         "NexusWpp starts with Windows; change it in Settings > Apps > Startup.") };
+                Text = StartupNoteText(PriorityStartup.Available && PriorityStartup.IsEnabled) };
+            this.startupNote = startupNote;
             var startupButton = MakeButton(L("Démarrage avec Windows…", "Startup settings…"), Panel, Ink, 36);
             startupButton.Name = "startup";
             startupButton.FlatAppearance.BorderColor = Line;
@@ -234,6 +245,7 @@ namespace DesktopHtmlHost
             if (IsDisposed) return;
             box.CheckedChanged -= TogglePriorityStartup;
             box.Checked = PriorityStartup.IsEnabled;
+            startupNote.Text = StartupNoteText(box.Checked);
             box.CheckedChanged += TogglePriorityStartup;
             box.Enabled = true;
         }
@@ -330,8 +342,8 @@ namespace DesktopHtmlHost
             {
                 Program.LogDebug("Custom logo import failed: " + failure.Message);
                 RefreshPreview();
-                SetStatus(L("Cette image n'a pas pu être utilisée. Choisissez un PNG, JPEG ou BMP de moins de 40 mégapixels.",
-                            "This image could not be used. Choose a PNG, JPEG or BMP under 40 megapixels."), Danger);
+                SetStatus(L("Cette image n'a pas pu être utilisée. Choisissez un PNG, JPEG ou BMP de moins de 25 Mo et 40 mégapixels.",
+                            "This image could not be used. Choose a PNG, JPEG or BMP under 25 MB and 40 megapixels."), Danger);
             }
         }
 

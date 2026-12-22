@@ -94,7 +94,7 @@ shortcut and restarts the wallpaper. Windows uninstallation uses `C:\nexuswpp\Ne
 > [!NOTE]
 > Store (MSIX) and standalone installs are separate. The MSIX package configures Windows startup through a packaged
 > `windows.startupTask` (or, when "Priority startup" is on in the settings, a logon task of your account named
-> `NexusWpp Priority Startup`), because the EXE installer's `HKLM\...\Run` entries do not apply to Store/MSIX mode, and the
+> `NexusWpp Priority Startup`: turn the option off before uninstalling, Windows does not remove that task), because the EXE installer's `HKLM\...\Run` entries do not apply to Store/MSIX mode, and the
 > host registers with the Windows Restart Manager so that the Store can restart NexusWpp after an update. A Store/MSIX
 > installation is updated with a package of the same identity and a higher version number: do not add the EXE
 > deployment to it, as that uses a different location and a different startup mechanism. A single-instance lock means

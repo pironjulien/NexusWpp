@@ -1043,13 +1043,13 @@ body {
 /* Windows "Animation effects" off: the bars, the gauge rings and the spinners are held or
    snapped by script (see decorativeMotionHeld and valueMotionAllowed). */
 
-/* Many disks on a small screen: a card too small for its four readings keeps its title, its dial and the space used,
+/* Many disks on a small screen (four on 1280 x 720 still have room for every reading, about 160 px wide): a card too small for its four readings keeps its title, its dial and the space used,
    then the title and the dial alone, instead of printing them over each other. */
-@container gauge (max-height: 110px) and (max-width: 165px) {
+@container gauge (max-height: 110px) and (max-width: 150px) {
     .disk-row .card-sub-metrics { grid-template-columns: minmax(0, 1fr); }
     .disk-row .sub-metric:not(:first-child) { display: none; }
 }
-@container gauge (max-height: 70px) and (max-width: 165px) {
+@container gauge (max-height: 70px) and (max-width: 150px) {
     .disk-row .card-sub-metrics { display: none; }
 }
 /* Too narrow for a model name: "SSD C:" as on the radar, above the dial. */

@@ -7,6 +7,16 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.10.0] - 2026-12-22
+
+### Fixed
+- With four disks on a 1280 × 720 or 1280 × 800 desktop (1080p at 150 %), the disk cards show their four readings again:
+  1.1.9.0 kept only the title and the dial there, though everything fitted. The layout test now checks it.
+- Settings: with "Priority startup" on, the text says that this option launches NexusWpp, instead of sending to the
+  Windows startup page, which has no effect then.
+- Settings: the message for an image that cannot be used names both limits, 25 MB and 40 megapixels.
+- README says to turn "Priority startup" off before uninstalling: Windows does not remove its logon task.
+
 ## [1.1.9.0] - 2026-12-22
 
 ### Security
@@ -923,7 +933,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.9.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.10.0...HEAD
+[1.1.10.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.9.0...v1.1.10.0
 [1.1.9.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.8.0...v1.1.9.0
 [1.1.8.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.7.0...v1.1.8.0
 [1.1.7.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.6.0...v1.1.7.0

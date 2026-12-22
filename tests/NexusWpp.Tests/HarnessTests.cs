@@ -260,6 +260,16 @@ public sealed class HostSourceTests
         Assert.DoesNotContain("Application.Exit()", File.ReadAllText(Path.Combine(Repository.Root, "DesktopForm.cs")), StringComparison.Ordinal);
     }
 
+    // The settings window names the control that really decides the startup, and the limits an image must meet.
+    [Fact]
+    public void SettingsTextsMatchTheRules()
+    {
+        Assert.NotEqual(DesktopHtmlHost.SettingsForm.StartupNoteText(false), DesktopHtmlHost.SettingsForm.StartupNoteText(true));
+        string settings = File.ReadAllText(Path.Combine(Repository.Root, "SettingsForm.cs")), import = File.ReadAllText(Path.Combine(Repository.Root, "UserSettings.cs"));
+        Assert.Contains("25 MB and 40 megapixels", settings, StringComparison.Ordinal);
+        Assert.Matches(@"25L? \* 1024 \* 1024", import);
+    }
+
     [Fact]
     public void QuickResponsiveCasesKeepTheirCount()
     {
