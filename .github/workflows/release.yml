@@ -1,6 +1,6 @@
 # Release: every new version is built, tested and published by GitHub, never on a PC.
 # On a push to main whose VERSION (four parts, e.g. 1.0.53.0) has no v<VERSION> release yet: test.ps1, then the
-# Store package (unsigned: the Store signs it) and the installer (unsigned, see README "Releases"), SHA256SUMS.txt,
+# Store package (unsigned: the Store signs it) and the installer (unsigned, see README "Standalone installer (verified)"), SHA256SUMS.txt,
 # a build-provenance attestation (Sigstore, keyless: gh attestation verify <file> --repo pironjulien/NexusWpp, the
 # bundle attached as NexusWpp-<VERSION>.intoto.jsonl), then the release v<VERSION> with its CHANGELOG section and
 # every file attached at creation (releases are immutable). The Store submission uses that release's MSIX.

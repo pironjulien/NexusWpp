@@ -141,7 +141,7 @@ then temporarily uses `Progman` if `WorkerW` takes too long.
 
 ### Sensors and alerts
 
-Since version `1.0.24.0`, the « Charge élevée » (High load) and « Mémoire très utilisée » (Memory heavily used) badges
+Since version `1.0.24.0`, the « Charge élevée » (High load) and « Mémoire très utilisée » (Memory nearly full) badges
 appear after at least 90% for five seconds, then disappear at 80% or less for five seconds. They share a line with the
 title, without flickering or jitter. An interruption in readings resets the confirmation.
 
