@@ -50,8 +50,9 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.11.0)
+### Nouveautés de cette version (1.1.12.0)
 
+- Corrigé : un nom de disque très long ne déborde plus sur les mesures, et la température reste affichée.
 - Corrigé : avec plusieurs disques sur un petit écran, les cartes affichent de nouveau toutes les mesures qui tiennent.
 - Réglages : le texte sur le démarrage tient compte du démarrage prioritaire, et le message d'une image refusée donne ses deux limites (25 Mo et 40 mégapixels).
 - Rappel de la 1.1.9.0 : confidentialité renforcée dans WebView2, réseau Hyper-V, cinq disques et plus, date dans la langue de l'interface.
@@ -102,8 +103,9 @@ Privacy: everything is measured locally. No account, no ads. NexusWpp collects a
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.11.0)
+### What's new in this version (1.1.12.0)
 
+- Fixed: a very long disk name no longer runs over the readings, and the temperature stays visible.
 - Fixed: with several disks on a small screen, the cards show every reading that fits again.
 - Settings: the startup text takes Priority startup into account, and the message for a refused image names both limits (25 MB and 40 megapixels).
 - Also in 1.1.9.0: more privacy in WebView2, Hyper-V network, five disks and more, date in the language of the interface.

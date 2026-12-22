@@ -7,6 +7,8 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.12.0] - 2026-12-22
+
 ### Fixed
 - A very long disk name no longer runs over the readings of its card, with five disks and more on a small desktop: it
   loses its last words, only where the whole name does not fit, and the temperature always stays.
@@ -945,7 +947,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.11.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.12.0...HEAD
+[1.1.12.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.11.0...v1.1.12.0
 [1.1.11.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.10.0...v1.1.11.0
 [1.1.10.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.9.0...v1.1.10.0
 [1.1.9.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.8.0...v1.1.9.0
