@@ -7,6 +7,10 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+### Fixed
+- A very long disk name no longer runs over the readings of its card, with five disks and more on a small desktop: it
+  stops after three lines.
+
 ## [1.1.11.0] - 2026-12-22
 
 ### Fixed

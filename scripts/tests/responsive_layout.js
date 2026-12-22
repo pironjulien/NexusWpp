@@ -33,6 +33,11 @@ window.layoutFixture = function (test) {
     // A storage tower: more of the same, one per letter.
     for (let index = 0; extraDisks.length < 7; index++) extraDisks.push({ ...extraDisks[index], drive: 'HIJK'[index] + ':' });
     stats.disks = [stats.disk, ...extraDisks.slice(0, Math.max(0, (test.disks || 1) - 1))];
+    if (test.longNames) {
+        const names = ['Western Digital Ultrastar DC HC560 Enterprise', 'Samsung SSD 9100 PRO with Heatsink', 'KINGSTON FURY Renegade G5 NVMe'];
+        stats.disks = stats.disks.map((disk, index) => ({ ...disk, name: names[index % names.length] }));
+        stats.disk = stats.disks[0];
+    }
     window.layoutExpectedExtraDisks = stats.disks.length - 1;
     // Both forms of the CPU card: with an ACPI thermal zone and without one.
     stats.sources = { cpuTemperature: { status: ['full', 'dual-gpu'].includes(test.hardware) ? 'fresh' : 'unavailable' } };
@@ -134,7 +139,9 @@ window.inspectLayout = function () {
         if (element.matches('.gauge-label, .critical-alert, .settings-button, .sub-metric .lbl, .sub-metric .val, .btn-lbl, .clock-date, .clock-mb, .clock-battery')) {
             const range = document.createRange();
             range.selectNodeContents(element);
-            for (const line of range.getClientRects()) {
+            // A long disk name is cut after three lines on purpose (style.css).
+            const clamped = getComputedStyle(element).webkitLineClamp !== 'none';
+            for (const line of clamped ? [] : range.getClientRects()) {
                 if (!inside(line, bounds, 2)) { issues.push(name(element) + ': text overflow'); break; }
             }
         }

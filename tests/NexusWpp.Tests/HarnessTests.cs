@@ -274,7 +274,7 @@ public sealed class HostSourceTests
     public void QuickResponsiveCasesKeepTheirCount()
     {
         JsonArray quick = ResponsiveCases.Build(quick: true), full = ResponsiveCases.Build(quick: false);
-        Assert.Equal(909, quick.Count);
+        Assert.Equal(921, quick.Count);
         Assert.True(full.Count > quick.Count);
         Assert.Equal(quick.Count, quick.Select(c => (string)c!["id"]!).Distinct().Count());
     }

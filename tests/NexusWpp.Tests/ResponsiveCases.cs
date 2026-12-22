@@ -59,6 +59,15 @@ static class ResponsiveCases
                 item["disks"] = disks;
                 cases.Add(item);
             }
+        // Long model names on the smallest cards that keep their four readings.
+        foreach (var (sw, sh) in new[] { (1280, 800), (1504, 1003) })
+            foreach (int disks in new[] { 6, 8 })
+            {
+                var item = Case($"longnames{disks}-{sw}x{sh}", sw, sh, 1.25, 4, "full", false);
+                item["disks"] = disks;
+                item["longNames"] = true;
+                cases.Add(item);
+            }
         // The maintainer's desktop: 2560 x 1440 at 125 %, iGPU and NVIDIA GPU, two disks (eight radar nodes). Its 650 px
         // radar has an 812.5 px backing store at 125 %, where the resampled background showed coloured dashes.
         {
