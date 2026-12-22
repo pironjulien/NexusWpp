@@ -23,24 +23,13 @@ dotnet run --project .\tools\ExportIcons   # icon.ico and MSIX logos from brandi
 - Releases are built by GitHub, never on the PC: pushing to `main` a `VERSION` without a `v<VERSION>` release (with its `## [<VERSION>] - <date>` section in `CHANGELOG.md`, Keep a Changelog format, in English) runs `.github/workflows/release.yml`: `test.ps1`, unsigned MSIX (the Store signs it), unsigned installer, `SHA256SUMS.txt`, provenance attestation, then the immutable release with all files and the tag.
 - The Store receives the release's MSIX (`tag_release.ps1 -Download`), never a locally built MSIX.
 - The installer is not Authenticode-signed (no public certificate; a self-signed certificate proves nothing): its origin is checked with `gh attestation verify <file> --repo pironjulien/NexusWpp`.
+- Never change the MSIX identity or Publisher set in `scripts/build_msix.ps1`: the Store ties the app to them.
 
 ## Verification
 
-- Check that `.\compile.ps1` builds `bin\nexuswpp.exe`.
 - Run `.\test.ps1` before every commit: build, JavaScript tests, then `dotnet test` on `tests\NexusWpp.Tests` (xUnit v3: measurement rules, desktop coverage, and the host, settings and logo harnesses, mouse hook, pause, quick layout; off-screen windows, never activated).
-- Check that `.\scripts\build_installer.ps1` creates `dist\NexusWppSetup.exe`.
-- Check that `.\scripts\build_msix.ps1` creates the Store package `dist\msix\julienpiron.fr.NexusWpp_<VERSION>_x64.msix`, with the number from the `VERSION` file.
 - Explicit tests, outside `test.ps1` and CI: all resolutions with `dotnet test --project tests\NexusWpp.Tests --filter-method *ResponsiveLayoutFull --explicit only`; Store screenshots with `.\scripts\store_screenshots.ps1` (settings window on screen, never activated).
 - Measure the physical return of the desktop with `.\scripts\test_desktop_visual_resume.ps1` (real desktop: minimizes then restores windows, only while the user is away).
-- Do not version `bin/`, `dist/`, logs, temporary files or benchmark results.
-
-## Project habits
-
-- Work on `main`.
-- Update `CHANGELOG.md` for every functional change.
-- For the Store, keep the MSIX identity `julienpiron.fr.NexusWpp` and the Publisher `CN=C3E3A6F0-11D2-4EE1-B3F2-34EED4CAE7FA`.
-- Keep commit messages short and in English (public repository), like the CHANGELOG.
-- Do not add a fake button, fake data or an unwired feature.
 
 ## Pitfalls
 
