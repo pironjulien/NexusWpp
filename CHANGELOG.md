@@ -7,6 +7,14 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.11.0] - 2026-12-22
+
+### Fixed
+- Disk cards no longer hide readings that fit. Since 1.1.9.0, some small desktops kept only the space used: two or three
+  disks at 960 × 540 (1080p at 200 %), four at 1024 × 768, five or six at 1504 × 1003 (3000 × 2000 at 200 %) or on a
+  portrait 1080p screen. The limits were estimated; they are now measured on 45 formats with 1 to 8 disks, and the layout
+  test checks both ways: nothing overlaps, and nothing that fits is hidden.
+
 ## [1.1.10.0] - 2026-12-22
 
 ### Fixed
@@ -933,7 +941,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.10.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.11.0...HEAD
+[1.1.11.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.10.0...v1.1.11.0
 [1.1.10.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.9.0...v1.1.10.0
 [1.1.9.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.8.0...v1.1.9.0
 [1.1.8.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.7.0...v1.1.8.0

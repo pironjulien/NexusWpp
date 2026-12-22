@@ -96,11 +96,27 @@ window.inspectLayout = function () {
     const frame = rect(document.querySelector('.layout-frame'));
     const extraDisks = frame.width > 500 && frame.height > 460 ? (window.layoutExpectedExtraDisks || 0) : 0;
     if (cards.length !== window.layoutExpectedCards + 1 + extraDisks) issues.push('missing hardware cards');
-    // Readings are only dropped where they do not fit: never with four disks or fewer from 1280 x 720 up.
-    if (frame.width >= 1280 && frame.height >= 720 && extraDisks <= 3) {
-        for (const card of cards.filter(card => card.closest('.disk-row'))) {
-            if ([...card.querySelectorAll('.sub-metric')].filter(visible).length !== 4) issues.push(name(card) + ': readings hidden');
+    // Disk cards drop readings where they do not fit, and only there: nothing overlaps, and with the rules that hide them
+    // taken away, one of the cards at least (they all have the same size, not the same title) must really be too small.
+    const diskCards = cards.filter(card => card.closest('.disk-row'));
+    const crowded = card => {
+        const shown = [...card.querySelectorAll('.sub-metric')].filter(visible).map(rect);
+        const fixed = [card.querySelector('.card-heading'), card.querySelector('.gauge-container')].map(rect);
+        return shown.some(a => a.bottom > rect(card).bottom + 1 || fixed.some(b =>
+            Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1));
+    };
+    for (const card of diskCards) if (crowded(card)) issues.push(name(card) + ': readings over the title, the dial or the edge');
+    const reduced = diskCards.filter(card => [...card.querySelectorAll('.sub-metric')].filter(visible).length < 4);
+    if (reduced.length) {
+        const sheet = [...document.styleSheets].find(sheet => (sheet.href || '').includes('style.css'));
+        const removed = [];
+        for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
+            const text = sheet.cssRules[i].cssText;
+            if (text.startsWith('@container gauge') && text.includes('.disk-row')) { removed.push([i, text]); sheet.deleteRule(i); }
         }
+        if (!removed.length) issues.push('disk card rules not found');
+        if (!diskCards.some(crowded)) issues.push('disk cards: readings hidden though they fit in every card');
+        for (const [index, text] of removed.reverse()) sheet.insertRule(text, index);
     }
     for (const element of cards) {
         if (!inside(rect(element), viewport)) issues.push(name(element) + ': outside viewport');

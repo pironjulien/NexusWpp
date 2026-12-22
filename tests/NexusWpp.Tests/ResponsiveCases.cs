@@ -52,7 +52,7 @@ static class ResponsiveCases
                 foreach (int plans in new[] { 1, 2, 3, 4 })
                     cases.Add(Case($"hardware-{sw}x{sh}-{hardware}-{plans}", sw, sh, 1.25, plans, hardware, plans == 4 && hardware == "full" && (sw == 800 || sw == 432)));
         // Two to eight fixed disks: one card each, in the right column (landscape) or in the flow (portrait).
-        foreach (var (sw, sh) in new[] { (800, 450), (1280, 720), (1920, 1080), (2560, 1440), (3840, 2160), (432, 768), (1080, 1920) })
+        foreach (var (sw, sh) in new[] { (800, 450), (960, 540), (1024, 768), (1280, 720), (1280, 1024), (1504, 1003), (1920, 1080), (2560, 1440), (3840, 2160), (432, 768), (1080, 1920) })
             foreach (int disks in new[] { 2, 3, 4, 6, 8 })
             {
                 var item = Case($"disks{disks}-{sw}x{sh}", sw, sh, 1.25, 4, "full", disks is 4 or 8 && sw == 1920);

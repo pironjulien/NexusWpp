@@ -1043,24 +1043,25 @@ body {
 /* Windows "Animation effects" off: the bars, the gauge rings and the spinners are held or
    snapped by script (see decorativeMotionHeld and valueMotionAllowed). */
 
-/* Many disks on a small screen (four on 1280 x 720 still have room for every reading, about 160 px wide): a card too small for its four readings keeps its title, its dial and the space used,
-   then the title and the dial alone, instead of printing them over each other. */
-@container gauge (max-height: 110px) and (max-width: 150px) {
+/* Many disks on a small screen. Where the four readings do not fit, and only there, a disk card keeps its title, its
+   dial and the space used, then its title and its dial. The limits are measured: content sizes at which the readings
+   were clipped or printed over the title, on 45 screen formats with 1 to 8 disks. The layout test checks both ways:
+   nothing overlaps, and nothing that fits is hidden. */
+@container gauge (max-height: 59px) or ((max-width: 154px) and (max-height: 71px)) or ((max-width: 110px) and (max-height: 77px)) or ((max-width: 93px) and (max-height: 99px)) or ((max-width: 68px) and (max-height: 120px)) {
     .disk-row .card-sub-metrics { grid-template-columns: minmax(0, 1fr); }
     .disk-row .sub-metric:not(:first-child) { display: none; }
 }
-@container gauge (max-height: 70px) and (max-width: 150px) {
-    .disk-row .card-sub-metrics { display: none; }
-}
 /* Too narrow for a model name: "SSD C:" as on the radar, above the dial. */
-@container gauge (max-height: 110px) and (max-width: 110px) {
+@container gauge ((max-width: 110px) and (max-height: 77px)) or ((max-width: 93px) and (max-height: 99px)) or ((max-width: 68px) and (max-height: 120px)) {
     .disk-row .card-heading { grid-row: 1; width: 100%; justify-self: center; }
     .disk-row .card-heading .gauge-label { font-size: 0 !important; line-height: 0; text-align: center; }
     .disk-row .card-heading .gauge-label::after { content: attr(data-short); font-size: 10px; line-height: 1.1; letter-spacing: 0.3px; }
     .disk-row .gauge-slot { grid-row: 2; justify-self: center; width: 100%; height: 100%; }
     .disk-row .card-sub-metrics { grid-row: 3; }
 }
-@container gauge (max-height: 90px) and (max-width: 110px) {
+@container gauge (max-height: 56px) or ((max-width: 110px) and (max-height: 77px)) {
     .disk-row .card-sub-metrics { display: none; }
+}
+@container gauge (max-width: 110px) and (max-height: 77px) {
     .disk-row .gauge-slot { grid-row: 2 / 4; }
 }
