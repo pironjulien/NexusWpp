@@ -14,13 +14,15 @@ Votre PC en direct, en fond d'écran. CPU, GPU, NPU, RAM, SSD et réseau sur un 
 
 ### Description
 
-NexusWpp transforme le bureau Windows en cockpit vivant. Derrière vos icônes, un tableau de bord animé affiche en continu l'état réel de votre machine : processeur, carte graphique, puce graphique intégrée, NPU, mémoire, SSD et réseau.
+NexusWpp transforme le bureau Windows en cockpit vivant. Derrière vos icônes, un tableau de bord animé affiche en continu l'état réel de votre machine : processeur, carte graphique, puce graphique intégrée, NPU, mémoire, chaque disque et réseau.
 
-Aucun réglage n'est nécessaire : installez, et votre fond d'écran prend vie. NexusWpp détecte votre matériel et n'affiche que ce que votre PC possède réellement.
+Aucun réglage n'est nécessaire : installez, et votre fond d'écran prend vie. NexusWpp détecte votre matériel et n'affiche que ce que votre PC possède réellement, avec une carte par disque.
+
+Chaque carte donne l'état global d'un composant en quatre informations claires, mesurées comme le Gestionnaire des tâches ; la carte centrale montre l'utilisation en direct de chacun par rapport à sa capacité réelle.
 
 Conçu pour rester léger :
 • le rendu se met en pause dès qu'une fenêtre couvre le bureau, et reprend instantanément quand il redevient visible ;
-• la télémétrie utilise les compteurs natifs de Windows : quelques millisecondes par mesure ;
+• la télémétrie utilise les compteurs natifs de Windows et le pilote graphique : quelques millisecondes par mesure ;
 • les animations restent sobres (12 images/s) ;
 • avec l'économiseur d'énergie de Windows, les anneaux du logo s'immobilisent pour économiser la batterie.
 
@@ -67,13 +69,15 @@ Your PC, live, as your wallpaper. CPU, GPU, NPU, RAM, SSD and network on an anim
 
 ### Description
 
-NexusWpp turns the Windows desktop into a live cockpit. Behind your icons, an animated dashboard continuously shows the real state of your machine: processor, graphics card, integrated GPU, NPU, memory, SSD and network.
+NexusWpp turns the Windows desktop into a live cockpit. Behind your icons, an animated dashboard continuously shows the real state of your machine: processor, graphics card, integrated GPU, NPU, memory, every disk and network.
 
-No setup needed: install it and your wallpaper comes alive. NexusWpp detects your hardware and only shows what your PC actually has.
+No setup needed: install it and your wallpaper comes alive. NexusWpp detects your hardware and only shows what your PC actually has, with one card per disk.
+
+Each card gives the overall state of a component in four clear readings, measured like Task Manager; the center map shows the live use of each one against its real capacity.
 
 Built to stay light:
 • rendering pauses as soon as a window covers the desktop, and resumes instantly when it is visible again;
-• telemetry uses native Windows performance counters: a few milliseconds per reading;
+• telemetry uses native Windows performance counters and the graphics driver: a few milliseconds per reading;
 • animations stay restrained (12 frames per second);
 • with Windows energy saver on, the logo rings hold still to save battery.
 
