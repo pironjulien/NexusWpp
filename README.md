@@ -57,7 +57,8 @@ source is unavailable.
 Every release is built by GitHub, not on a PC. Pushing to `main` a `VERSION` that has no `v<VERSION>` release yet runs
 [`release.yml`](.github/workflows/release.yml): `test.ps1`, then the Store package (`scripts/build_msix.ps1 -SkipSigning`)
 and the installer, `SHA256SUMS.txt`, a [build-provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations)
-of each file, and the immutable release `v<VERSION>` with its `CHANGELOG.md` section and every file attached.
+of each file, and the immutable release `v<VERSION>` with its `CHANGELOG.md` section and every file attached,
+published only once the CI, CodeQL and Security checks of the same commit are green.
 `.\scripts\tag_release.ps1` checks before the push that the version is ready; `.\scripts\tag_release.ps1 -Download`
 fetches the release files into `dist\release` and verifies them: its MSIX is the one submitted to the Microsoft Store.
 

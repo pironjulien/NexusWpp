@@ -36,4 +36,4 @@ Run one `test.ps1` at a time per copy of the repository: two runs would share th
 The `VERSION` file (four parts, the Store version) is the single source of the version for the EXE, the installer and
 the MSIX. A push to `main` whose `VERSION` has no `v<VERSION>` release yet, with its `## [<VERSION>]` section in
 `CHANGELOG.md`, makes the `Release` workflow (`.github/workflows/release.yml`) run `test.ps1`, build, attest and publish
-that release.
+that release, once CI, CodeQL and Security are green on the same commit.

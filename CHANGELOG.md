@@ -7,6 +7,10 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+### Changed
+- A version is published only once the CI, CodeQL and Security checks of its commit are green. A check that fails, is
+  cancelled or never ran stops the publication with a message that names it.
+
 ## [1.1.12.0] - 2026-12-22
 
 ### Fixed

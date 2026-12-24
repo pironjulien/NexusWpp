@@ -3,7 +3,8 @@
 # Store package (unsigned: the Store signs it) and the installer (unsigned, see README "Standalone installer (verified)"), SHA256SUMS.txt,
 # a build-provenance attestation (Sigstore, keyless: gh attestation verify <file> --repo pironjulien/NexusWpp, the
 # bundle attached as NexusWpp-<VERSION>.intoto.jsonl), then the release v<VERSION> with its CHANGELOG section and
-# every file attached at creation (releases are immutable). The Store submission uses that release's MSIX.
+# every file attached at creation (releases are immutable), once CI, CodeQL and Security are
+# green on the same commit. The Store submission uses that release's MSIX.
 # Steps kept here rather than in NexusSystem's product-dev-release/product-promote, which expect X.Y.Z and a
 # development channel. Actions pinned by commit SHA; Dependabot (github-actions) keeps them up to date.
 name: Release
@@ -104,8 +105,28 @@ jobs:
           path: work/
           if-no-files-found: ignore
 
+  # Nothing is published before CI, CodeQL and Security are green on this commit (read only, while build runs).
+  checks:
+    needs: check
+    if: needs.check.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: CI, CodeQL and Security of this commit are green
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: ./scripts/wait_commit_checks.ps1
+
   publish:
-    needs: [check, build]
+    needs: [check, build, checks]
     runs-on: ubuntu-latest
     permissions:
       contents: write

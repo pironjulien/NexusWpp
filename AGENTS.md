@@ -20,7 +20,7 @@ dotnet run --project .\tools\ExportIcons   # icon.ico and MSIX logos from brandi
 
 ## Publishing
 
-- Releases are built by GitHub, never on the PC: pushing to `main` a `VERSION` without a `v<VERSION>` release (with its `## [<VERSION>] - <date>` section in `CHANGELOG.md`, Keep a Changelog format, in English) runs `.github/workflows/release.yml`: `test.ps1`, unsigned MSIX (the Store signs it), unsigned installer, `SHA256SUMS.txt`, provenance attestation, then the immutable release with all files and the tag.
+- Releases are built by GitHub, never on the PC: pushing to `main` a `VERSION` without a `v<VERSION>` release (with its `## [<VERSION>] - <date>` section in `CHANGELOG.md`, Keep a Changelog format, in English) runs `.github/workflows/release.yml`: `test.ps1`, unsigned MSIX (the Store signs it), unsigned installer, `SHA256SUMS.txt`, provenance attestation, then, once CI, CodeQL and Security are green on the same commit (`scripts/wait_commit_checks.ps1`), the immutable release with all files and the tag.
 - The Store receives the release's MSIX (`tag_release.ps1 -Download`), never a locally built MSIX.
 - The installer is not Authenticode-signed (no public certificate; a self-signed certificate proves nothing): its origin is checked with `gh attestation verify <file> --repo pironjulien/NexusWpp`.
 - Never change the MSIX identity or Publisher set in `scripts/build_msix.ps1`: the Store ties the app to them.
