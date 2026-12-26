@@ -403,6 +403,27 @@ public sealed class FeatureRegressionTests
         Assert.True(net.RxKBps>=0 && net.TxKBps>=0,"the first reading after a pause is measured, not missing");
     }
 
+    // An adapter that is back just after the wake has nothing to be compared with: unknown, not a rate of zero.
+    [Fact]
+    public void AnAdapterWithoutAnEarlierReadingIsNotAZeroRate()
+    {
+        using var net=new NetworkTelemetry();
+        net.Update(null,false);
+        System.Threading.Thread.Sleep(250);
+        net.Update(null,false);
+        Assert.True(net.RxKBps>=0,"rates come from two readings of the interface table");
+        var before=(System.Collections.IDictionary)typeof(NetworkTelemetry).GetField("previousBytes",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.GetValue(net)!;
+        net.Rebase();
+        before.Clear();
+        System.Threading.Thread.Sleep(250);
+        net.Update(null,false);
+        Assert.Equal(-1,net.RxKBps);
+        Assert.Equal(-1,net.TxKBps);
+        System.Threading.Thread.Sleep(250);
+        net.Update(null,false);
+        Assert.True(net.RxKBps>=0 && net.TxKBps>=0,"measured again at the next reading");
+    }
+
     // Offsets of MIB_IF_ROW2, checked against what .NET reports for the same interfaces of this PC.
     [Fact]
     public void InterfaceTableMatchesDotNet()

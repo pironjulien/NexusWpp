@@ -146,6 +146,7 @@ namespace DesktopHtmlHost
             double seconds = previousBytesMs < 0 ? 0 : (now - previousBytesMs) / 1000.0;
             var current = new Dictionary<string, long[]>();
             long rx = 0, tx = 0;
+            bool compared = false;
             var counted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var adapter in adapters) counted.Add(adapter.Id);
             foreach (var ni in InterfaceTable.Read())
@@ -156,11 +157,13 @@ namespace DesktopHtmlHost
                 long[]? before;
                 if (previousBytes.TryGetValue(ni.Id, out before))
                 {
+                    compared = true;
                     rx += Math.Max(0, bytes[0] - before[0]);
                     tx += Math.Max(0, bytes[1] - before[1]);
                 }
             }
-            bool valid = seconds > 0.1 && seconds <= 2.5;
+            // Adapters just back (a wake), without an earlier reading to compare with: unknown, not a rate of zero.
+            bool valid = seconds > 0.1 && seconds <= 2.5 && (compared || current.Count == 0);
             RxKBps = valid ? (long)(rx / 1024.0 / seconds) : -1;
             TxKBps = valid ? (long)(tx / 1024.0 / seconds) : -1;
             previousBytes.Clear();

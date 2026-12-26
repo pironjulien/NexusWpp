@@ -13,8 +13,7 @@ ones, from before version numbers, carry their date only. Versions without a Git
 - About a quarter less graphics memory, with the same picture. Measured off screen at 2560 × 1440 on a GeForce RTX 4080
   SUPER, five alternated runs of each version, WebView2 processes only (medians): graphics memory 259 → 196 MB,
   reserved memory 478 → 416 MB while visible and 427 → 366 MB once covered. The processor load does not change beyond
-  the noise of the measurement. On five window sizes up to 2583 × 1440, no pixel differs by more than 18 levels out of
-  255, and fewer than a hundred by more than 8, inside the radar. What was kept for nothing:
+  the noise of the measurement. What was kept for nothing:
   - a four-sample copy of the whole radar, that Chromium needs for a filled circle or a circular clip: discs are now
     round pen tips, and the center logo is the paint of one;
   - a second copy of the radar for its rounded corners, where nothing is drawn;
@@ -22,8 +21,8 @@ ones, from before version numbers, carry their date only. Versions without a Git
   - the background gradient of each card, drawn into a texture of its size at every reading.
 
 ### Fixed
-- Network card: rates that cannot be read for a moment keep the last ring, map value and history, as every other card
-  does, instead of an empty ring, a dash on the map and a zero in the history.
+- Network card: rates that cannot be read for a moment keep the last ring and map value and leave a gap in the history, as
+  every other card does, instead of an empty ring, a dash on the map and a zero in the history.
 - On a PC whose traffic is read from the interface table (a Hyper-V switch), the network rates are measured in the first
   reading after a pause; they were missing for a second at each return to the desktop.
 - Radar on a small panel: its scale follows the number of nodes as soon as a disk, a GPU or an NPU appears. It was
