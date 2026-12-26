@@ -1,0 +1,7 @@
+"Round","Position","App","State","Valid","Invalid","Note","StartedAt","Seconds","Processes","MegacyclesPerSecond","CpuPercentOfOneCore","PrivateWorkingSetMB","PrivateCommitMB","GpuDedicatedMB","GpuBusiestEnginePercent","CardWatts","DwmCpuPercentOfOneCore","DwmGpuBusiestEnginePercent","RestOfPcPercent","DrawnPercent","MovingPercent","CoverPercent"
+"1","0","Lively","visible","True","","","12/26/2026 14:07:41","5.1","9","1691.6","43.734","211.8","438.7","108.3","1.996","5.63","1.223","0.652","3.09","99.525","0.796",
+"1","0","Lively","covered","True","","still drawing while covered","12/26/2026 14:08:07","40","9","1639.9","47.962","209.7","428","99.9","1.819","5.63","1.718","0","2.79",,,"100"
+"2","0","Lively","visible","True","","","12/26/2026 14:09:14","5.1","9","1744.6","52.169","210.9","433.2","108.3","2.084","5.52","2.441","0.834","3.81","99.53","0.8212",
+"2","0","Lively","covered","True","","still drawing while covered","12/26/2026 14:09:40","40","9","1672.7","47.292","208.5","421.8","99.9","2.04","5.58","3.202","0","2.7",,,"100"
+"3","0","Lively","visible","True","","","12/26/2026 14:10:47","5.1","9","1709.9","49.613","212.6","435.6","108.3","1.958","5.36","4.261","0.75","4.55","99.53","0.8089",
+"3","0","Lively","covered","True","","still drawing while covered","12/26/2026 14:11:13","40","9","1636.3","48.465","209","423","99.9","1.824","5.61","1.523","0","2.72",,,"100"
