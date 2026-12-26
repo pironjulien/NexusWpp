@@ -52,12 +52,12 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.12.0)
+### Nouveautés de cette version (1.1.13.0)
 
-- Corrigé : un nom de disque très long ne déborde plus sur les mesures, et la température reste affichée.
-- Corrigé : avec plusieurs disques sur un petit écran, les cartes affichent de nouveau toutes les mesures qui tiennent.
-- Réglages : le texte sur le démarrage tient compte du démarrage prioritaire, et le message d'une image refusée donne ses deux limites (25 Mo et 40 mégapixels).
-- Rappel de la 1.1.9.0 : confidentialité renforcée dans WebView2, réseau Hyper-V, cinq disques et plus, date dans la langue de l'interface.
+- Plus léger : environ un quart de mémoire graphique en moins, avec la même image (mesuré sur une GeForce RTX 4080 SUPER en 2560 × 1440).
+- Corrigé : quand le débit réseau ne peut pas être lu un instant, la carte garde la dernière valeur au lieu de tomber à zéro.
+- Corrigé : avec un réseau Hyper-V, le débit est de nouveau affiché dès le retour sur le bureau.
+- Corrigé : sur un petit écran, le radar s'adapte dès qu'un disque, une carte graphique ou un NPU apparaît.
 
 ---
 
@@ -107,9 +107,9 @@ Privacy: everything is measured locally. No account, no ads. NexusWpp collects a
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.12.0)
+### What's new in this version (1.1.13.0)
 
-- Fixed: a very long disk name no longer runs over the readings, and the temperature stays visible.
-- Fixed: with several disks on a small screen, the cards show every reading that fits again.
-- Settings: the startup text takes Priority startup into account, and the message for a refused image names both limits (25 MB and 40 megapixels).
-- Also in 1.1.9.0: more privacy in WebView2, Hyper-V network, five disks and more, date in the language of the interface.
+- Lighter: about a quarter less graphics memory, with the same picture (measured on a GeForce RTX 4080 SUPER at 2560 × 1440).
+- Fixed: when the network rates cannot be read for a moment, the card keeps the last value instead of dropping to zero.
+- Fixed: on a Hyper-V network, the rates show again as soon as you return to the desktop.
+- Fixed: on a small screen, the radar adapts as soon as a disk, a graphics card or an NPU appears.

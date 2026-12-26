@@ -7,6 +7,8 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.13.0] - 2026-12-26
+
 ### Changed
 - A version is published only once the CI, CodeQL and Security checks of its commit are green. A check that fails, is
   cancelled or never ran stops the publication with a message that names it.
@@ -968,7 +970,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.12.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.13.0...HEAD
+[1.1.13.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.12.0...v1.1.13.0
 [1.1.12.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.11.0...v1.1.12.0
 [1.1.11.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.10.0...v1.1.11.0
 [1.1.10.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.9.0...v1.1.10.0
