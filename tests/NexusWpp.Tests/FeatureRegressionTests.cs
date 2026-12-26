@@ -386,6 +386,23 @@ public sealed class FeatureRegressionTests
         }
     }
 
+    // Traffic read from the interface table (a Hyper-V switch, no PDH counter): the first reading after a pause was missing.
+    [Fact]
+    public void NetworkRateIsReadRightAfterAPause()
+    {
+        using var net=new NetworkTelemetry();
+        net.Update(null,false);
+        Assert.Equal(-1,net.RxKBps);
+        System.Threading.Thread.Sleep(250);
+        net.Update(null,false);
+        Assert.True(net.RxKBps>=0 && net.TxKBps>=0,"rates come from two readings of the interface table");
+        // What RebaseRateCounters does on resume.
+        net.Rebase();
+        System.Threading.Thread.Sleep(250);
+        net.Update(null,false);
+        Assert.True(net.RxKBps>=0 && net.TxKBps>=0,"the first reading after a pause is measured, not missing");
+    }
+
     // Offsets of MIB_IF_ROW2, checked against what .NET reports for the same interfaces of this PC.
     [Fact]
     public void InterfaceTableMatchesDotNet()

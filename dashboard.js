@@ -308,8 +308,7 @@ function setNpuVisibility(hasNpu) {
             renderNodeOffscreen(telemetryNodes.npuAccel);
         }
         if (changed) {
-            syncTelemetryLayoutAfterResize(true);
-            needsRender = true;
+            onTelemetryNodesChange();
         }
     }
 }
@@ -337,10 +336,7 @@ function setGpuVisibility(hasIgpu, hasDgpu) {
         telemetryNodes.gpu.visible = hasDgpu;
         changed = true;
     }
-    if (changed) {
-        syncTelemetryLayoutAfterResize(true);
-        needsRender = true;
-    }
+    if (changed) onTelemetryNodesChange();
 }
 
 function updateDOM(stats) {
@@ -480,12 +476,13 @@ function updateDOM(stats) {
     for (let index = 1; index < Math.max(disks.length, diskCardViews.length); index++) {
         diskNodesChanged = setDiskNodeShown(index, index < disks.length) || diskNodesChanged;
     }
-    if (diskNodesChanged) { syncTelemetryLayoutAfterResize(true); needsRender = true; }
+    if (diskNodesChanged) onTelemetryNodesChange();
 
     // Network circular gauge & absolute speed rendering
-    // -1: rates unreadable this tick; the gauge then counts nothing and the texts hold the last reading.
+    // -1: rates unreadable this tick; the gauge, the map node and the texts hold the last reading.
     const netRatesValid = NexusTelemetry.valid(stats.network.lan) && NexusTelemetry.valid(stats.network.wifi);
-    const totalNetKb = netRatesValid ? stats.network.lan + stats.network.wifi : 0;
+    const netRate = lastValues.take("net.total", netRatesValid ? stats.network.lan + stats.network.wifi : null);
+    const totalNetKb = netRate.value || 0;
 
     // Dynamic value display
     if (!netRatesValid) {
@@ -502,7 +499,7 @@ function updateDOM(stats) {
     const linkSpeedKb = getNetworkLinkSpeedKb(stats);
     const netPercent = totalNetKb > 0 && linkSpeedKb > 0 ? Math.min(100, Math.max(1, Math.round((totalNetKb / linkSpeedKb) * 100))) : 0;
     setCircularProgress(netRing, netPercent);
-    setGaugeAria(netGaugeContainer, { value: netPercent, stale: false });
+    setGaugeAria(netGaugeContainer, { value: netPercent, stale: netRate.stale });
 
     // Dynamic formatting for Send / Receive speeds
 
@@ -657,12 +654,13 @@ function updateDOM(stats) {
         // for the link (2.5 Gb/s here); "—" when Windows gives no link speed. The square root of
         // that share only paces the packets, so everyday traffic still shows some.
         const linkKb = getNetworkLinkSpeedKb(stats);
-        const linkPct = netRatesValid && linkKb > 0 ? Math.min(100, (totalNetKb / linkKb) * 100) : null;
+        const linkPct = netRate.value !== null && linkKb > 0 ? Math.min(100, (totalNetKb / linkKb) * 100) : null;
         // One decimal under 1 % ("0,02 %"), a whole number above, as Task Manager rounds.
         // Whole percents: any traffic below 1 % of the link reads 1 %, only an idle link reads 0 %.
         telemetryNodes.net.value = linkPct !== null ? (linkPct > 0 ? Math.max(1, Math.round(linkPct)) : 0) : null;
+        telemetryNodes.net.stale = netRate.stale;
         telemetryNodes.net.activity = linkPct > 0 ? Math.min(100, Math.max(1, Math.round(Math.sqrt(linkPct / 100) * 100))) : 0;
-        pushCardHistory("net-card", telemetryNodes.net.activity);
+        pushCardHistory("net-card", netRatesValid ? telemetryNodes.net.activity : null);
     }
 
     pushCardHistory("cpu-card", stats.cpu.utilization);

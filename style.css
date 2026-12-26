@@ -213,6 +213,9 @@ body {
     background:
         radial-gradient(circle at 50% 16%, rgba(255, 255, 255, 0.04), transparent 42%),
         linear-gradient(135deg, rgba(10, 132, 255, 0.03), rgba(191, 90, 255, 0.018) 50%, rgba(255, 55, 95, 0.014));
+    /* Never tiled: on a card of fractional size Chromium would repeat the gradient by less than a pixel, and to do so
+       draws it first into a texture as large as the card, again at every new reading. */
+    background-repeat: no-repeat !important;
     opacity: 0.66;
     z-index: 0;
 }
@@ -612,7 +615,7 @@ body {
     left: 0;
     width: 100%;
     height: 100%;
-    border-radius: 16px;
+    /* No rounded corners: nothing is drawn there, and they cost one more full-size copy of the canvas per frame. */
     cursor: crosshair;
     will-change: transform;
     transform: translateZ(0);
@@ -760,6 +763,9 @@ body {
 
 /* Cyber-Clock Widget */
 .cyber-clock-card {
+    /* Its own layer: the clock changes every second, and the whole center panel was drawn again with it. Opacity, not
+       transform: the text keeps its exact place. */
+    will-change: opacity;
     padding: clamp(2px, calc(0.8 * var(--lvh)), 20px) 0;
     flex: 0 0 auto;
     min-width: 0;

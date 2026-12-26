@@ -299,6 +299,37 @@ sealed class RuntimePauseRegression : Form
             await Check("vramUsedSub.textContent===num(1.9,1)+' / 32 '+GB && vramUsedSub.classList.contains('sensor-unavailable') && netPingSub.textContent==='124 ms' && netPingSub.classList.contains('sensor-unavailable')", "sub-metrics keep their last text, greyed");
             await Check("cardHistories.find(h=>h.id==='cpu-card').values.slice(-1)[0]===null && cardHistories.find(h=>h.id==='gpu-card').values.slice(-1)[0]===null", "history records the missing sample as a gap");
 
+            // The same rule for the network, whose rates are read apart: it fell to an empty ring, a dash on the map and a zero in its history.
+            await view.CoreWebView2.ExecuteScriptAsync(@"
+                layoutFixture({hardware:'full',plans:4,dpr:1,state:'normal'});
+                window.netBefore={ring:netRing.style.strokeDashoffset,aria:netGaugeContainer.getAttribute('aria-valuenow'),node:telemetryNodes.net.value};
+                const noRates=JSON.parse(JSON.stringify(lastTelemetry));noRates.network.lan=noRates.network.wifi=-1;updateDOM(noRates);finishRingTweens();");
+            await Check("netBefore.node>0 && netRing.style.strokeDashoffset===netBefore.ring && telemetryNodes.net.value===netBefore.node && telemetryNodes.net.stale && netGaugeContainer.getAttribute('aria-valuenow')===netBefore.aria && netGaugeContainer.hasAttribute('aria-valuetext')", "unreadable network rates keep the last ring and map value, announced as stale");
+            await Check("cardHistories.find(h=>h.id==='net-card').values.slice(-1)[0]===null", "unreadable network rates leave a gap in the history, not a zero");
+
+            // A filled circle or a circular clip on the radar makes Chromium keep a four-sample copy of the whole canvas
+            // (about 30 MB of graphics memory at 2560 x 1440): the discs are round pen tips.
+            await view.CoreWebView2.ExecuteScriptAsync(@"
+                layoutFixture({hardware:'full',plans:4,dpr:1,state:'normal'});
+                window.shapeCalls=0;window.discs=0;
+                const realFill=ctx.fill,realClip=ctx.clip,realStroke=ctx.stroke;
+                ctx.fill=function(...a){shapeCalls++;realFill.apply(this,a);};ctx.clip=function(...a){shapeCalls++;realClip.apply(this,a);};
+                ctx.stroke=function(...a){if(this.lineCap==='round')discs++;realStroke.apply(this,a);};
+                const packet=new DataPacket(telemetryNodes.cpu,'#bf5aff');packet.progress=0.5;packet.update(0);dataPackets.push(packet);
+                spawnCoreSplash(telemetryNodes.npu.x,telemetryNodes.npu.y,'#bf5aff');
+                redrawCanvas();delete ctx.fill;delete ctx.clip;delete ctx.stroke;dataPackets.length=0;coreParticles.length=0;redrawCanvas();");
+            await Check("shapeCalls===0 && discs>=14 && logoLoaded && getComputedStyle(canvas).borderRadius==='0px'", "the radar draws its discs without a filled path, a clip or rounded canvas corners");
+            // A square custom logo is still cut to a disc: opaque red inside, none of it in the corners of the square.
+            await view.CoreWebView2.ExecuteScriptAsync(@"
+                (()=>{const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');g.fillStyle='#ff0000';g.fillRect(0,0,512,512);setCenterLogo(c.toDataURL());})();");
+            for (int i = 0; i < 50 && await view.CoreWebView2.ExecuteScriptAsync("logoLoaded") != "true"; i++) await Task.Delay(50);
+            await Check(@"(()=>{redrawCanvas();const n=telemetryNodes.npu,r=n.radius-5;
+                const at=(dx,dy)=>[...ctx.getImageData(Math.round((n.x+dx)*canvasDensity),Math.round((n.y+dy)*canvasDensity),1,1).data];
+                const red=p=>p[0]>250&&p[1]<5&&p[2]<5&&p[3]>250;
+                return red(at(0,0))&&red(at(r-3,0))&&red(at(0,3-r))&&!red(at(r*0.8,r*0.8))&&!red(at(-r*0.8,-r*0.8))&&!red(at(r+3,0));})()", "a square logo fills the center disc and nothing outside it");
+            await view.CoreWebView2.ExecuteScriptAsync("setCenterLogo(null);");
+            for (int i = 0; i < 50 && await view.CoreWebView2.ExecuteScriptAsync("logoLoaded") != "true"; i++) await Task.Delay(50);
+
             await view.CoreWebView2.ExecuteScriptAsync(@"
                 layoutFixture({hardware:'full',plans:4,dpr:1,state:'normal'});
                 window.beforeExpiry={values:[...document.querySelectorAll('.gauge-value, .sub-metric .val')].map(v=>v.textContent).join('|'),
@@ -476,6 +507,17 @@ sealed class RuntimePauseRegression : Form
             await Check("telemetryNodes.ssd2.visible !== false && telemetryNodes.ssd2.label === 'SSD D:' && telemetryNodes.ssd2.value === 12 && telemetryNodes.ssd3.label === 'HDD E:' && telemetryNodes.ssd3.value === 3", "every disk card has its node in the map, with its active time");
             await view.CoreWebView2.ExecuteScriptAsync("layoutFixture({hardware:'full',plans:4,dpr:1,state:'normal'});");
             await Check("document.querySelectorAll('.gauge-card[id^=ssd-card]:not(.card-hidden)').length===1 && telemetryNodes.ssd2.visible === false && telemetryNodes.ssd3.visible === false", "a disk that goes away hides its card and its node");
+            // Disks that appear need a smaller diagram on a small panel: the radar kept its scale until the next resize.
+            await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.setDeviceMetricsOverride", "{\"width\":900,\"height\":600,\"deviceScaleFactor\":1,\"mobile\":false}");
+            await Task.Delay(300);
+            await view.CoreWebView2.ExecuteScriptAsync("layoutFixture({hardware:'full',plans:4,dpr:1,disks:1});");
+            await Task.Delay(300);
+            await view.CoreWebView2.ExecuteScriptAsync(@"window.oneDisk=width;layoutFixture({hardware:'full',plans:4,dpr:1,disks:3});window.threeDisks=width;
+                window.neededBefore=getTelemetryMinimumSize();resizeCanvas();");
+            await Check("threeDisks===width && threeDisks>oneDisk && Math.min(threeDisks,height)>=neededBefore-1", "the radar is scaled for its new nodes as soon as they appear");
+            await view.CoreWebView2.ExecuteScriptAsync("layoutFixture({hardware:'full',plans:4,dpr:1,disks:1});");
+            await view.CoreWebView2.CallDevToolsProtocolMethodAsync("Emulation.clearDeviceMetricsOverride", "{}");
+            await Task.Delay(300);
             await Check("(() => { const s = JSON.parse(JSON.stringify(lastTelemetry)); s.network.lan = 40; s.network.wifi = 21; updateDOM(s); return telemetryNodes.net.value === 1; })()", "network link utilization below 1 % reads 1 % (61 KB/s on 2.5 Gb/s)");
             await Check("new Set([...document.querySelectorAll('.gauge-card .gauge-label')].filter(e=>e.getClientRects().length).map(e=>getComputedStyle(e).fontSize)).size===1", "every card title has the same size");
             await Check("formatCacheSize('24.0 Mo') === (NexusI18n.lang === 'fr' ? '24,0 Mo' : '24.0 MB') && formatCacheSize('2.5 Mo') === (NexusI18n.lang === 'fr' ? '2,5 Mo' : '2.5 MB')",

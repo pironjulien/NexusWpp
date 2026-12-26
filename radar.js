@@ -67,6 +67,7 @@ window.addEventListener("resize", onCanvasMetricsChange);
 function restoreCanvasAfterLoss() {
     ctx.setTransform(canvasDensity, 0, 0, canvasDensity, 0, 0);
     bgCanvas = null;
+    logoPattern = null;
     telemetryNodeList.forEach(renderNodeOffscreen);
     canvasHasRendered = false;
     redrawCanvas();
@@ -95,6 +96,7 @@ const logoImg = new Image();
 let logoLoaded = false;
 logoImg.onload = () => {
     logoLoaded = true;
+    logoPattern = null;
     redrawCanvas();
 };
 logoImg.onerror = () => {
@@ -108,6 +110,32 @@ function setCenterLogo(source) {
     logoImg.src = next;
 }
 setCenterLogo(null);
+
+// A disc drawn as a round pen tip instead of a filled circle. Chromium draws a filled circle and a circular clip as
+// general shapes, for which it keeps a four-sample copy of the whole canvas (about 30 MB of graphics memory at
+// 2560 × 1440) and resolves it at every frame; a round pen tip has a direct path and gives the same pixels.
+// Zero length would draw nothing.
+function drawDisc(x, y, radius, paint) {
+    ctx.save();
+    ctx.strokeStyle = paint;
+    ctx.lineWidth = radius * 2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 0.01, y);
+    ctx.stroke();
+    ctx.restore();
+}
+
+// The center logo cut to a disc: the image is the paint of the disc, so no clip is needed.
+let logoPattern = null;
+function drawLogoDisc(radius) {
+    if (!logoPattern) logoPattern = ctx.createPattern(logoImg, "no-repeat");
+    if (!logoPattern) return;
+    const diameter = radius * 2;
+    logoPattern.setTransform({ a: diameter / logoImg.naturalWidth, d: diameter / logoImg.naturalHeight, e: -radius, f: -radius });
+    drawDisc(0, 0, radius, logoPattern);
+}
 
 // Interactive state
 let mouse = { x: null, y: null, isDown: false, grabbedNode: null };
@@ -402,6 +430,14 @@ function syncTelemetryLayoutAfterResize(snapToTargets = false) {
     }
 }
 
+// A node appeared or went away: more nodes need a larger diagram, so its scale is measured again too. It was only at the
+// next resize: until then, on a small panel, the nodes of a PC with several disks were drawn too large for the orbit.
+function onTelemetryNodesChange() {
+    resizeCanvas();
+    syncTelemetryLayoutAfterResize(true);
+    redrawCanvas();
+}
+
 telemetryMapReady = true;
 resizeCanvas();
 syncTelemetryLayoutAfterResize(true);
@@ -432,17 +468,12 @@ class DataPacket {
         if (this.progress < 0) return; // Don't draw staggered packets yet
         ctx.save();
         // Glow simulation: draw a larger, faint circle first (very fast!)
-        ctx.fillStyle = this.color;
         ctx.globalAlpha = 0.25;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size + 2.5, 0, Math.PI * 2);
-        ctx.fill();
+        drawDisc(this.x, this.y, this.size + 2.5, this.color);
         
         // Main particle
         ctx.globalAlpha = 1.0;
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.fill();
+        drawDisc(this.x, this.y, this.size, this.color);
         ctx.restore();
     }
 }
@@ -908,14 +939,9 @@ function tickPhysics(timestamp, renderOnly) {
         } else {
             // Fallback / Dynamic NPU rendering
             // Draw simulated glow using concentric transparent circles (highly optimized, 0% GPU load!)
-            ctx.fillStyle = node.glow;
             ctx.globalAlpha = 0.12;
-            ctx.beginPath();
-            ctx.arc(0, 0, node.radius + 8, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.beginPath();
-            ctx.arc(0, 0, node.radius + 4, 0, Math.PI * 2);
-            ctx.fill();
+            drawDisc(0, 0, node.radius + 8, node.glow);
+            drawDisc(0, 0, node.radius + 4, node.glow);
             ctx.globalAlpha = 1.0; // reset
             
             // Create local linear gradient matching card's start/end accents (Cached static gradient!)
@@ -928,12 +954,11 @@ function tickPhysics(timestamp, renderOnly) {
             const ringGrad = node.ringGrad;
 
             // Node glass body
-            ctx.fillStyle = "rgba(4, 5, 9, 0.85)";
+            drawDisc(0, 0, node.radius, "rgba(4, 5, 9, 0.85)");
             ctx.strokeStyle = ringGrad;
             ctx.lineWidth = 2.2;
             ctx.beginPath();
             ctx.arc(0, 0, node.radius, 0, Math.PI * 2);
-            ctx.fill();
             ctx.stroke();
             
             // Draw static outer orbit track
@@ -947,20 +972,7 @@ function tickPhysics(timestamp, renderOnly) {
         
         // Static NPU Core logo draw on top of dynamic NPU body (or overlayed if logoLoaded)
         if (node === telemetryNodes.npu && logoLoaded) {
-            const logoRadius = node.radius - 5;
-            const logoDiameter = logoRadius * 2;
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(0, 0, logoRadius, 0, Math.PI * 2);
-            ctx.clip();
-            ctx.drawImage(
-                logoImg,
-                -logoDiameter / 2,
-                -logoDiameter / 2,
-                logoDiameter,
-                logoDiameter
-            );
-            ctx.restore();
+            drawLogoDisc(node.radius - 5);
         }
         
         // Rotating tick orbits (always dynamic on top)
@@ -1023,19 +1035,14 @@ function tickPhysics(timestamp, renderOnly) {
         
         ctx.save();
         const alpha = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = p.color;
         
         // Draw simulated glow: larger circle first (extremely fast!)
         ctx.globalAlpha = alpha * 0.3;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size + 1.8, 0, Math.PI * 2);
-        ctx.fill();
+        drawDisc(p.x, p.y, p.size + 1.8, p.color);
         
         // Main particle
         ctx.globalAlpha = alpha;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
+        drawDisc(p.x, p.y, p.size, p.color);
         ctx.restore();
         
         if (!renderOnly && p.life <= 0) {

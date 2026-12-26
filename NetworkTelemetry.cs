@@ -117,12 +117,14 @@ namespace DesktopHtmlHost
             }
         }
 
-        // Forget byte baselines after a long gap (pause, sleep) so the next rate is not an average
-        // over the whole pause.
+        // New byte baselines after a long gap (pause, sleep) so the next rate is not an average over the whole pause.
+        // Only where the interface table is in use: the shared PDH query has its own baseline.
         internal void Rebase()
         {
+            if (previousBytesMs < 0) return;
             previousBytes.Clear();
             previousBytesMs = -1;
+            UpdateFromInterfaceCounters();
         }
 
         // False when adapters are counted and none of them has a row.
