@@ -17,7 +17,8 @@
    one). No fake button, fake data or feature that is not wired.
 4. An optimization is kept only with a before/after measurement (`scripts/benchmark_nexuswpp.ps1`, then
    `scripts/compare_benchmark_result.ps1`, verdict `KEEP`).
-5. Never commit `bin/`, `dist/`, `work/`, logs, temporary files or benchmark results. Commit messages and
+5. Never commit `bin/`, `dist/`, `work/`, logs, temporary files or local benchmark output (a published
+   comparison goes in `benchmarks/<date>-<name>/` with its method and raw data). Commit messages and
    `CHANGELOG.md` entries (Keep a Changelog, under `[Unreleased]`) are written in English; every functional change has
    its entry.
 
