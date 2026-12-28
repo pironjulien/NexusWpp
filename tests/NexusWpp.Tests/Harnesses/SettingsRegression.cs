@@ -163,6 +163,10 @@ static class SettingsRegression
             form.Close();
         }
 
+        // The Store pictures ask for the original logo, whether or not this PC's user has chosen one.
+        using (var form = new SettingsForm(Path.Combine(project, "julienpiron.png"), () => { }, () => { }, ignoreCustomLogo: true) { ShowInactive = true })
+            Check(!AllControls(form).Single(c => c.Name == "resetLogo").Enabled, "a window that ignores the custom logo has nothing to restore");
+
         // Closed during the import of a large photo: the wallpaper still gets the logo (it kept the old one until restarted).
         foreach (bool fails in new[] { false, true })
         {

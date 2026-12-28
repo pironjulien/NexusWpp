@@ -57,7 +57,7 @@ public sealed class HarnessTests
     }
 
     // Microsoft Store screenshots from the real page with this PC's real telemetry, then the real settings window, shown
-    // on screen (on top, never activated) for its capture. NEXUSWPP_STORE_WARMUP (seconds of telemetry before the first
+    // away from the visible desktop for its capture. NEXUSWPP_STORE_WARMUP (seconds of telemetry before the first
     // shot, 70 by default) and NEXUSWPP_STORE_OUTPUT (dist\store-screenshots by default) come from store_screenshots.ps1.
     [Fact(Explicit = true), Trait("Category", "Desktop")]
     public void StoreScreenshotCapture()
@@ -126,6 +126,19 @@ public sealed class HostSourceTests
         Assert.Equal(HighDpiMode("NexusWpp.csproj"), HighDpiMode(Path.Combine("tests", "NexusWpp.Tests", "NexusWpp.Tests.csproj")));
         Assert.Contains("ApplicationConfiguration.Initialize();", File.ReadAllText(Path.Combine(Repository.Root, "Program.cs")), StringComparison.Ordinal);
     }
+
+    // A Store picture never reads the user's screen: whatever is on top would end up in it.
+    [Fact]
+    public void StorePicturesNeverReadTheScreen()
+    {
+        foreach (string file in new[] { "StoreSettingsShot.cs", "StoreScreenshots.cs" })
+            Assert.DoesNotContain("CopyFromScreen(", File.ReadAllText(Path.Combine(Repository.Root, "tests", "NexusWpp.Tests", "Harnesses", file)), StringComparison.Ordinal);
+    }
+
+    // The settings picture shows the original logo, never the one the user of this PC has chosen.
+    [Fact]
+    public void StoreSettingsPictureIgnoresTheCustomLogo() =>
+        Assert.Contains("ignoreCustomLogo: true", File.ReadAllText(Path.Combine(Repository.Root, "tests", "NexusWpp.Tests", "Harnesses", "StoreSettingsShot.cs")), StringComparison.Ordinal);
 
     // Tests never write the user's own log: the installed wallpaper may share that file.
     [Fact]

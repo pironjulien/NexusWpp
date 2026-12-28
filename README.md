@@ -344,7 +344,8 @@ equivalents; any Windows counter we missed.
 ## 🔒 Privacy & security
 
 Everything is measured locally. No account, no ads; NexusWpp collects and sends no data. Its only network use is a ping
-to 1.1.1.1 or 8.8.8.8 to measure internet latency. Data and the WebView2 profile stay in the local user folder.
+to 1.1.1.1 or 8.8.8.8 to measure internet latency, or to your router if neither answers. Data and the WebView2 profile
+stay in the local user folder.
 
 The page is displayed by Microsoft Edge WebView2, a Windows component with a network activity of its own: it downloads its
 updates and security lists from Microsoft, and sends Microsoft required diagnostic data, plus optional data only if the

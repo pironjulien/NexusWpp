@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- NexusWpp's 16:9 super hero art for the Microsoft Store: the cockpit's radar, no text and no interface (Store rule).
+     Rendered at twice the size:
+     chrome-headless-shell --window-size=1920,1080 --force-device-scale-factor=2 --hide-scrollbars
+       --screenshot=<file.png> "file:///<this file>" -->
+<html lang="en"><meta charset="utf-8"><title>Store art</title>
+<style>*{margin:0}body{width:1920px;height:1080px;overflow:hidden;background:#04070d radial-gradient(1100px 760px at 50% 40%,#17345a 0,#0a1830 48%,transparent 78%)}svg{display:block}</style>
+<body><script>
+const X = 960, Y = 420, parts = [];
+const nodes = [["#a259ff", 0.62], ["#ffb02e", 0.12], ["#2f8cff", 0.74], ["#22c8d6", 0.48], ["#22c8d6", 0.3], ["#ff3b5c", 0.88], ["#35d07f", 0.4]];
+const ring = (x, y, r, color, share, width) => {
+  const length = 2 * Math.PI * r;
+  return `<circle cx="${x}" cy="${y}" r="${r}" stroke="${color}" stroke-opacity=".18" stroke-width="${width}"/>` +
+    `<circle cx="${x}" cy="${y}" r="${r}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="${share * length} ${length}" transform="rotate(-90 ${x} ${y})" filter="url(#glow)"/>`;
+};
+for (const [rx, ry] of [[330, 150], [560, 225], [790, 300]]) parts.push(`<ellipse cx="${X}" cy="${Y}" rx="${rx}" ry="${ry}" stroke="#6fb4e8" stroke-opacity=".16" stroke-width="1.5"/>`);
+nodes.forEach(([color, share], i) => {
+  const a = -Math.PI / 2 + (i + 0.5) * 2 * Math.PI / nodes.length, x = X + Math.cos(a) * 690, y = Y + Math.sin(a) * 262;
+  parts.push(`<line x1="${X}" y1="${Y}" x2="${x}" y2="${y}" stroke="${color}" stroke-opacity=".45" stroke-width="2.5"/>`);
+  // Data packets, denser on the busier links, as on the wallpaper.
+  const count = 2 + Math.round(share * 7);
+  for (let k = 0; k < count; k++) { const t = 0.3 + 0.52 * ((k + 0.5) / count) ** 1.15; parts.push(`<circle cx="${X + (x - X) * t}" cy="${Y + (y - Y) * t}" r="${4 + 3 * share}" fill="${color}" filter="url(#glow)"/>`); }
+  parts.push(`<circle cx="${x}" cy="${y}" r="74" fill="#070c16"/>`, ring(x, y, 66, color, share, 11), `<circle cx="${x}" cy="${y}" r="20" fill="${color}" fill-opacity=".85" filter="url(#glow)"/>`);
+});
+parts.push(`<circle cx="${X}" cy="${Y}" r="176" fill="#070c16"/>`, ring(X, Y, 160, "#2de0c8", 0.7, 16), ring(X, Y, 128, "#2f8cff", 0.45, 10), ring(X, Y, 100, "#35d07f", 0.6, 8), `<circle cx="${X}" cy="${Y}" r="52" fill="#2de0c8" fill-opacity=".9" filter="url(#glow)"/>`);
+document.body.innerHTML = `<svg width="1920" height="1080" fill="none"><defs><filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${parts.join("")}</svg>`;
+</script></body></html>

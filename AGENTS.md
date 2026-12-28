@@ -28,7 +28,7 @@ dotnet run --project .\tools\ExportIcons   # icon.ico and MSIX logos from brandi
 ## Verification
 
 - Run `.\test.ps1` before every commit: build, JavaScript tests, then `dotnet test` on `tests\NexusWpp.Tests` (xUnit v3: measurement rules, desktop coverage, and the host, settings and logo harnesses, mouse hook, pause, quick layout; off-screen windows, never activated).
-- Explicit tests, outside `test.ps1` and CI: all resolutions with `dotnet test --project tests\NexusWpp.Tests --filter-method *ResponsiveLayoutFull --explicit only`; Store screenshots with `.\scripts\store_screenshots.ps1` (settings window on screen, never activated).
+- Explicit tests, outside `test.ps1` and CI: all resolutions with `dotnet test --project tests\NexusWpp.Tests --filter-method *ResponsiveLayoutFull --explicit only`; Store screenshots with `.\scripts\store_screenshots.ps1` (settings window drawn away from the visible desktop).
 - Measure the physical return of the desktop with `.\scripts\test_desktop_visual_resume.ps1` (real desktop: minimizes then restores windows, only while the user is away).
 
 ## Pitfalls

@@ -7,7 +7,16 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+### Changed
+- CPU card of hybrid processors: the label reads "P / E BUSY" ("P / E OCCUPÉS" in French) instead of "P / E CORES". Both figures are
+  the time the cores are busy, while the total follows Task Manager and counts the turbo clock: it can be higher than both.
+- The Microsoft Store page says more exactly what NexusWpp does: the pause needs all screens covered, the cockpit is on the main
+  screen, one card per internal disk, AMD and Intel graphics cards, and a CPU card sensor that is the motherboard's. Its pictures no longer show the names of the processes of the PC they are made on, nor its user's own logo.
+
 ### Fixed
+- CPU card: the sensor read through ACPI is named for what it is, "MOTHERBOARD (ACPI)" ("CARTE MÈRE (ACPI)" in French). It was called
+  "TEMPERATURE (ACPI)" on the processor's card, although it stays at 28 °C on some desktops whatever the load.
+- The privacy statement (README and Store page) names the ping to the router, used when neither 1.1.1.1 nor 8.8.8.8 answers.
 - A click on a list of another application (7-Zip, for example) placed over the power panel no longer goes to the wallpaper, where it
   could change the Windows power mode without being seen.
 - After a Remote Desktop disconnection, the wallpaper stays paused until the return. Windows recreates its window at that moment, and

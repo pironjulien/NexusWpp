@@ -26,6 +26,7 @@ namespace DesktopHtmlHost
         readonly string defaultLogoPath;
         readonly Action logoChanged;
         readonly Action quitRequested;
+        readonly bool ignoreCustomLogo;
         readonly LogoPreview preview = new LogoPreview();
         readonly Button chooseButton, resetButton;
         readonly Label status;
@@ -46,11 +47,13 @@ namespace DesktopHtmlHost
 
         const string StoreProductId = "9N2VCVDH7QDX";
 
-        public SettingsForm(string defaultLogoPath, Action logoChanged, Action quitRequested, bool welcome = false)
+        // ignoreCustomLogo: the Store pictures show the original logo, never the one this user has chosen.
+        public SettingsForm(string defaultLogoPath, Action logoChanged, Action quitRequested, bool welcome = false, bool ignoreCustomLogo = false)
         {
             this.defaultLogoPath = defaultLogoPath;
             this.logoChanged = logoChanged;
             this.quitRequested = quitRequested;
+            this.ignoreCustomLogo = ignoreCustomLogo;
 
             // Auto-scaling to the display DPI only happens inside a SuspendLayout/ResumeLayout pair.
             SuspendLayout();
@@ -97,6 +100,7 @@ namespace DesktopHtmlHost
             chooseButton = MakeButton(L("Choisir une image…", "Choose an image…"), Accent, Back, 40);
             chooseButton.Click += ChooseImage;
             resetButton = MakeButton(L("Revenir au logo d'origine", "Restore the original logo"), Panel, Ink, 36);
+            resetButton.Name = "resetLogo";
             resetButton.Margin = new Padding(0, 10, 0, 0);
             resetButton.FlatAppearance.BorderColor = Line;
             resetButton.Click += ResetLogo;
@@ -309,7 +313,7 @@ namespace DesktopHtmlHost
 
         void RefreshPreview()
         {
-            bool custom = UserSettings.HasCustomLogo;
+            bool custom = !ignoreCustomLogo && UserSettings.HasCustomLogo;
             preview.SetImage(custom ? UserSettings.CustomLogoPath : defaultLogoPath);
             resetButton.Enabled = custom;
             resetButton.ForeColor = custom ? Ink : Muted;

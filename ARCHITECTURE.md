@@ -32,7 +32,7 @@ graph TD
 Telemetry is collected in `TelemetryCollector.cs`. `NvidiaTelemetry.cs` reads the NVIDIA driver library (NVML) in process and invalidates failed readings. `WindowsGpuTelemetry.cs` reads engine and memory counters for all adapters. Live counters (memory, system, CPU clock, GPU/NPU engines and memory, per-process CPU and private memory) come from persistent native PDH queries in `PdhCounters.cs` with English counter paths, sampled once per collection (about 50 ms instead of about 1.4 s through WMI). WMI is kept for the one-time hardware inventory (one query at a time; a failed one is asked again every minute) and a few light reads. DOM-independent freshness and alert rules live in `telemetry-state.js`.
 
 - CPU load: PDH `% Processor Utility` (the Task Manager value: work relative to the base clock, capped at 100 %), `GetSystemTimes` when the counter is missing
-- Thermal reading: Windows thermal zone counters or ACPI `MSAcpi_ThermalZoneTemperature`, explicitly labelled as a thermal zone rather than a CPU core sensor
+- Thermal reading: Windows thermal zone counters or ACPI `MSAcpi_ThermalZoneTemperature`, explicitly labelled as a motherboard sensor, never as the CPU temperature
 - CPU frequency: `% Processor Performance` PDH counter scaled by its `Processor Frequency` base
 - RAM: `GlobalMemoryStatusEx` (load, in use, available); type and module count from SMBIOS
 - Disks: one card per fixed disk with a drive letter, the system disk first (USB, SD and virtual disks left out), looked up again every minute. PDH `PhysicalDisk(*)` read/write bytes, active time `100 - % Idle Time` (Task Manager) and `Avg. Disk sec/Transfer`; the temperature the drive reports, every 10 s, 60 s on battery or energy saver

@@ -13,6 +13,11 @@ for (const language of ['fr', 'en']) {
     for (const [key, text] of Object.entries(STRINGS[language])) assert.ok(typeof text === 'string' && text.trim(), `${language} ${key} is empty`);
 }
 
+// The ACPI zone is a sensor of the motherboard, stuck at 28 °C on some desktops: its label never reads as the processor's
+// temperature, on a card that is the processor's.
+assert.match(STRINGS.fr['label.thermalZone'], /CARTE MÈRE/);
+assert.match(STRINGS.en['label.thermalZone'], /MOTHERBOARD/);
+
 // Keys used by the page: data-i18n attributes and quoted "group.name" keys in the scripts.
 const used = new Set();
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');

@@ -8,10 +8,13 @@ using System.Threading;
 using System.Windows.Forms;
 using DesktopHtmlHost;
 
-// Real settings window captured from the screen, composited over a real dashboard render.
+// Real settings window, drawn by the window itself and composited over a real dashboard render. Never read from the
+// screen: on 2026-12-29 another window, on top for a moment, put a private conversation in a Store picture.
 static class StoreSettingsShot
 {
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT rect, int size);
+    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
 
     // Run by HarnessTests on an STA thread, after the host's startup configuration (TestEntryPoint).
@@ -20,20 +23,31 @@ static class StoreSettingsShot
         string defaultLogo = args[0], background = args[1], output = args[2];
         // The window follows the Windows display language; pin it to the screenshot's language.
         Thread.CurrentThread.CurrentUICulture = new CultureInfo(args.Length > 3 && args[3] == "en" ? "en-US" : "fr-FR");
-        // Shown on top for the capture, but never activated: the keyboard stays with the user.
-        using (var form = new SettingsForm(defaultLogo, () => { }, () => { }) { ShowInactive = true })
+        // Shown away from the visible desktop and never activated: the user sees nothing and keeps the keyboard.
+        using (var form = new SettingsForm(defaultLogo, () => { }, () => { }, ignoreCustomLogo: true) { ShowInactive = true })
         {
-            form.TopMost = true;
-            form.StartPosition = FormStartPosition.CenterScreen;
+            // The app's own icon, which its executable gives it: the test runner has a generic one.
+            using var icon = new Icon(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(defaultLogo)!, "icon.ico"));
+            form.Icon = icon;
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(SystemInformation.VirtualScreen.Left - 4000, SystemInformation.VirtualScreen.Top - 4000);
             form.Show();
             for (int i = 0; i < 30; i++) { Application.DoEvents(); Thread.Sleep(30); }
             RECT r;
             _ = DwmGetWindowAttribute(form.Handle, 9, out r, Marshal.SizeOf<RECT>()); // extended frame bounds, no invisible borders
             var bounds = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
-            using (var window = new Bitmap(bounds.Width, bounds.Height))
+            if (!GetWindowRect(form.Handle, out RECT whole)) throw new InvalidOperationException("The settings window has no position.");
+            using (var full = new Bitmap(whole.Right - whole.Left, whole.Bottom - whole.Top))
             {
-                using (var g = Graphics.FromImage(window)) g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
+                using (var g = Graphics.FromImage(full))
+                {
+                    IntPtr dc = g.GetHdc();
+                    bool printed = PrintWindow(form.Handle, dc, 2 /* PW_RENDERFULLCONTENT */);
+                    g.ReleaseHdc(dc);
+                    if (!printed) throw new InvalidOperationException("The settings window could not be drawn.");
+                }
                 form.Close();
+                using var window = full.Clone(new Rectangle(bounds.Left - whole.Left, bounds.Top - whole.Top, bounds.Width, bounds.Height), full.PixelFormat);
                 using (var bg = new Bitmap(background))
                 using (var canvas = new Bitmap(bg.Width, bg.Height, PixelFormat.Format32bppArgb))
                 using (var g = Graphics.FromImage(canvas))

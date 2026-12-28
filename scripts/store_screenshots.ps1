@@ -1,5 +1,5 @@
 # Microsoft Store screenshots rendered by the real page with this PC's real telemetry, then the real settings window
-# (shown on top for its capture, never activated). An explicit xUnit test: HarnessTests.StoreScreenshotCapture.
+# (drawn away from the visible desktop, never activated). An explicit xUnit test: HarnessTests.StoreScreenshotCapture.
 param([int]$WarmupSeconds = 70, [string]$Output)
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path

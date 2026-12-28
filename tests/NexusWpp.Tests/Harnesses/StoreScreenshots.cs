@@ -64,11 +64,31 @@ sealed class StoreScreenshots : Form
         return plans;
     }
 
-    // Real telemetry with the power plans replaced by the demonstration ones.
-    internal static string WithDemoPowerPlans(string stats, string language)
+    // The busiest processes keep their measured numbers under the names of ordinary Windows apps: a Store picture never
+    // says what runs on this PC. Idle (empty name) and a missing reading stay as they are.
+    static readonly string[] DemoApps = { "Edge", "Photos", "Paint", "Terminal" };
+
+    static void HideProcessNames(JsonObject root)
+    {
+        static void Rename(JsonNode? process, string key, string name)
+        {
+            if (process is JsonObject item && !string.IsNullOrEmpty((string?)item[key])) item[key] = name;
+        }
+        if (root["topProcesses"] is JsonArray busiest)
+            for (int i = 0; i < busiest.Count; i++) Rename(busiest[i], "Name", DemoApps[i % DemoApps.Length]);
+        Rename(root["topRamProcess"], "name", "Edge");
+        Rename(root["topRamAverage"], "name", "Edge");
+        Rename(root["gpu"]?["topProcess"], "name", "Photos");
+        Rename(root["igpu"]?["topProcess"], "name", "Edge");
+        Rename(root["npu"]?["topProcess"], "name", "Photos");
+    }
+
+    // Real telemetry with the names of this PC (power plans, processes) replaced by the demonstration ones.
+    internal static string WithDemoNames(string stats, string language)
     {
         JsonObject root = JsonNode.Parse(stats)?.AsObject() ?? throw new InvalidDataException("Telemetry is not a JSON object.");
         root["powerPlans"] = DemoPowerPlans(language);
+        HideProcessNames(root);
         return root.ToJsonString();
     }
 
@@ -115,7 +135,7 @@ sealed class StoreScreenshots : Form
         for (int i = 0; i < seconds; i++)
         {
             string stats = await Task.Run(() => collector.CollectStats());
-            view.CoreWebView2.PostWebMessageAsJson(WithDemoPowerPlans(stats, language));
+            view.CoreWebView2.PostWebMessageAsJson(WithDemoNames(stats, language));
             await Task.Delay(1000);
         }
     }
