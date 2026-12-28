@@ -7,6 +7,13 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.14.0] - 2026-12-28
+
+### Fixed
+- Uninstalling the desktop version no longer reports success while a file of its folder is still in use: it says so (exit code 1 with
+  `/silent`), and NexusWpp stays in Installed apps to try again. The files now go before that entry; only the running uninstaller is
+  removed once it has closed. The Microsoft Store version is not concerned.
+
 ## [1.1.13.0] - 2026-12-26
 
 ### Changed
@@ -970,7 +977,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.13.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.14.0...HEAD
+[1.1.14.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.13.0...v1.1.14.0
 [1.1.13.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.12.0...v1.1.13.0
 [1.1.12.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.11.0...v1.1.12.0
 [1.1.11.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.10.0...v1.1.11.0

@@ -73,8 +73,7 @@ namespace NexusWppInstaller
             {
                 if (uninstall)
                 {
-                    if (Uninstall(new NullProgressReporter())) ScheduleInstallDirectoryRemoval();
-                    return 0;
+                    return !Uninstall(new NullProgressReporter()) || ScheduleInstallDirectoryRemoval() ? 0 : 1;
                 }
 
                 Install(new NullProgressReporter());
@@ -133,7 +132,7 @@ namespace NexusWppInstaller
             }
             // Only once the window is closed, however long it stayed open: the removal retries for a minute, and
             // this executable stays locked until the process exits. Still false when the uninstall failed.
-            if (removeInstallDir) ScheduleInstallDirectoryRemoval();
+            if (removeInstallDir && !ScheduleInstallDirectoryRemoval()) return 1;
             return exitCode;
         }
 
@@ -203,11 +202,17 @@ namespace NexusWppInstaller
             RemoveStartMenuShortcut();
             progress.Report(70, T("Removing the files...", "Suppression des fichiers..."));
             bool runsFromInstallDir = IsInside(InstallDir, SelfPath);
-            if (!runsFromInstallDir && Directory.Exists(InstallDir))
+            if (Directory.Exists(InstallDir))
             {
                 bool trusted = installDirReady;
                 installDirReady = false; // the log folder is going away
-                if (trusted) RemoveDirectoryTree(InstallDir);
+                if (runsFromInstallDir)
+                {
+                    // Everything but this executable goes now: a file that stays fails the uninstall instead of being left
+                    // behind after a success. A folder others may write to is only removed at the end, by cmd.
+                    if (trusted) RemoveAllButThisExecutable();
+                }
+                else if (trusted) RemoveDirectoryTree(InstallDir);
                 else SetAsideInstallDir();
             }
 
@@ -581,6 +586,29 @@ namespace NexusWppInstaller
             Directory.Delete(root, true);
         }
 
+        // The install folder without the running uninstaller. A file just released by the wallpaper or read by an antivirus
+        // is tried again for about ten seconds; the last error then says which one is in use.
+        private static void RemoveAllButThisExecutable()
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+            while (true)
+            {
+                try
+                {
+                    foreach (string folder in Directory.GetDirectories(InstallDir)) RemoveDirectoryTree(folder);
+                    foreach (string file in Directory.GetFiles(InstallDir))
+                    {
+                        if (!string.Equals(Path.GetFullPath(file), Path.GetFullPath(SelfPath), StringComparison.OrdinalIgnoreCase)) File.Delete(file);
+                    }
+                    return;
+                }
+                catch (Exception ex) when (clock.ElapsedMilliseconds < 10000 && ex is IOException or UnauthorizedAccessException)
+                {
+                    Thread.Sleep(500);
+                }
+            }
+        }
+
         // Runs before anything is launched from the folder: every item is checked, not only the root.
         private static void VerifyInstallDirSecurity()
         {
@@ -945,7 +973,8 @@ namespace NexusWppInstaller
             SecureItem(destination, false);
         }
 
-        private static void ScheduleInstallDirectoryRemoval()
+        // False when the removal could not be started: the folder and this executable stay.
+        private static bool ScheduleInstallDirectoryRemoval()
         {
             // The setup executable inside the folder stays locked until this process has exited, and `timeout`
             // fails at once without a console: retry the removal about once a second (ping as the delay) for
@@ -960,8 +989,16 @@ namespace NexusWppInstaller
             psi.UseShellExecute = false;
             // Not the inherited current folder: cmd running inside the install folder would keep it from being removed.
             psi.WorkingDirectory = Environment.SystemDirectory;
-            try { Process.Start(psi)?.Dispose(); }
-            catch (Exception ex) { Log("Install directory removal not started: " + ex.Message); }
+            try
+            {
+                Process.Start(psi)?.Dispose();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log("Install directory removal not started: " + ex.Message);
+                return false;
+            }
         }
 
         // The installer is elevated: starting the wallpaper directly would give it (and its WebView2

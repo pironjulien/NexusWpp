@@ -401,7 +401,6 @@ namespace WallpaperBench
             try { form.BeginInvoke((MethodInvoker)form.Close); } catch (InvalidOperationException) { }
         }
 
-        public static string CaptureArea() { PhysicalPixels(); return Screen.PrimaryScreen.WorkingArea + " of " + SystemInformation.VirtualScreen; }
         // Primary monitor without the taskbar, whose clock changes by itself. Returns 32-bit pixels.
         public static int[] Capture(string path)
         {

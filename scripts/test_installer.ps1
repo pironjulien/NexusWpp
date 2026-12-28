@@ -65,20 +65,30 @@ try {
     Check ((Get-ItemProperty -Path $uninstallKey).DisplayVersion -eq $version) 'Installed apps entry carries the version'
     Install-Silently 'silent upgrade'
 
+    # A file another program keeps open: the uninstall fails and can be started again, never a success with files left.
+    $held = [IO.File]::Open((Join-Path $installDir 'LICENSE.txt'), 'Open', 'Read', 'None')
+    try {
+        $refused = Start-Process -FilePath (Join-Path $installDir 'NexusWppSetup.exe') -ArgumentList '/uninstall', '/silent' -Wait -PassThru
+        Check ($refused.ExitCode -eq 1) "silent uninstall with a file in use exits with 1 (got $($refused.ExitCode))"
+        Check (Test-Path -LiteralPath $uninstallKey) 'the Installed apps entry stays to try again'
+        Check (Test-Path -LiteralPath (Join-Path $installDir 'NexusWppSetup.exe')) 'the uninstaller stays to try again'
+    } finally { $held.Dispose() }
+
     $uninstall = Start-Process -FilePath (Join-Path $installDir 'NexusWppSetup.exe') -ArgumentList '/uninstall', '/silent' -Wait -PassThru
     Check ($uninstall.ExitCode -eq 0) "silent uninstall exits with 0 (got $($uninstall.ExitCode))"
     Wait-FolderRemoval
     Check (-not (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name NexusWpp -ErrorAction SilentlyContinue)) 'startup entry removed'
     Check (-not (Test-Path -LiteralPath $uninstallKey)) 'Installed apps entry removed'
 
-    # With the window: the folder stays until the window is closed, then goes away.
+    # With the window: only the running uninstaller stays until the window is closed, then the folder goes away.
     Install-Silently 'silent install'
     $window = Start-Process -FilePath (Join-Path $installDir 'NexusWppSetup.exe') -ArgumentList '/uninstall' -PassThru
     $null = $window.Handle # keeps the exit code readable
     $deadline = (Get-Date).AddSeconds(90)
     while ((Test-Path -LiteralPath $uninstallKey) -and -not $window.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
     Start-Sleep -Seconds 5
-    Check (-not $window.HasExited -and (Test-Path -LiteralPath (Join-Path $installDir 'index.html'))) 'nothing is removed while the uninstall window is open'
+    $left = @(Get-ChildItem -LiteralPath $installDir -Recurse -Force | ForEach-Object Name)
+    Check (-not $window.HasExited -and "$left" -eq 'NexusWppSetup.exe') "only the uninstaller stays while its window is open ($left)"
     $deadline = (Get-Date).AddSeconds(60)
     while (-not $window.HasExited -and (Get-Date) -lt $deadline) {
         $window.Refresh()
