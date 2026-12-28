@@ -236,11 +236,12 @@ namespace DesktopHtmlHost
             return displayOff && !remoteSession;
         }
 
-        // Disconnected (any state but WTSActive) or locked (WTS_SESSIONSTATE_LOCK). An unknown lock state is not a locked session.
+        // Disconnected or locked. A session still connecting or an unknown lock state is not inactive: a wrong pause could
+        // last until the next session event.
         internal static bool IsSessionInactive(int state, int flags)
         {
-            const int WTSActive = 0, WTS_SESSIONSTATE_LOCK = 0;
-            return state != WTSActive || flags == WTS_SESSIONSTATE_LOCK;
+            const int WTSDisconnected = 4, WTS_SESSIONSTATE_LOCK = 0;
+            return state == WTSDisconnected || flags == WTS_SESSIONSTATE_LOCK;
         }
 
         private static bool ReadSessionInactive()

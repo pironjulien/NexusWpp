@@ -253,9 +253,10 @@ public sealed class HostSourceTests
     [Fact]
     public void ARecreatedWindowKnowsTheSessionIsInactive()
     {
-        const int active = 0, disconnected = 4, locked = 0, unlocked = 1, unknown = -1;
+        const int active = 0, connecting = 1, disconnected = 4, locked = 0, unlocked = 1, unknown = -1;
         Assert.False(DesktopHtmlHost.DesktopForm.IsSessionInactive(active, unlocked));
         Assert.False(DesktopHtmlHost.DesktopForm.IsSessionInactive(active, unknown));
+        Assert.False(DesktopHtmlHost.DesktopForm.IsSessionInactive(connecting, unlocked));
         Assert.True(DesktopHtmlHost.DesktopForm.IsSessionInactive(active, locked));
         Assert.True(DesktopHtmlHost.DesktopForm.IsSessionInactive(disconnected, unlocked));
         Assert.True(DesktopHtmlHost.DesktopForm.IsSessionInactive(disconnected, unknown));

@@ -47,6 +47,9 @@ namespace NexusWpp.Tests
                 Assert.Equal("old", File.ReadAllText(Path.Combine(root, "app.txt")));
                 Assert.Equal([Path.Combine(root, "app.txt")], Directory.GetFileSystemEntries(root));
 
+                // An antivirus still reads the installed file for a moment: the update waits instead of stopping halfway.
+                var reader = new FileStream(Path.Combine(root, "app.txt"), FileMode.Open, FileAccess.Read, FileShare.Read);
+                using (new System.Threading.Timer(_ => reader.Dispose(), null, 700, System.Threading.Timeout.Infinite))
                 using (var complete = Payload(("app.txt", "new"), ("folder/page.txt", "page")))
                     NexusWppInstaller.Program.ReplaceFiles(complete, root);
                 Assert.Equal("new", File.ReadAllText(Path.Combine(root, "app.txt")));

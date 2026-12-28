@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Threading;
 
 namespace NexusWppInstaller
 {
@@ -48,13 +50,32 @@ namespace NexusWppInstaller
                 foreach (string file in Directory.GetFiles(staging, "*", SearchOption.AllDirectories))
                 {
                     // The rename replaces the old file itself: an existing hard link never leads the write elsewhere.
-                    File.Move(file, Path.Combine(root, Path.GetRelativePath(staging, file)), true);
+                    MoveIntoPlace(file, Path.Combine(root, Path.GetRelativePath(staging, file)));
                 }
             }
             finally
             {
                 try { if (Directory.Exists(staging)) RemoveDirectoryTree(staging); }
                 catch (Exception ex) { Log("Extraction folder cleanup failed: " + ex.Message); }
+            }
+        }
+
+        // A file just released by the wallpaper or read by an antivirus is tried again for about ten seconds: giving up
+        // here would leave files of both versions.
+        private static void MoveIntoPlace(string source, string target)
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+            while (true)
+            {
+                try
+                {
+                    File.Move(source, target, true);
+                    return;
+                }
+                catch (Exception ex) when (clock.ElapsedMilliseconds < 10000 && ex is IOException or UnauthorizedAccessException)
+                {
+                    Thread.Sleep(500);
+                }
             }
         }
     }

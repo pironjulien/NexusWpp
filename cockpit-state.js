@@ -53,7 +53,6 @@ const ramAverageSub = document.getElementById("ram-average-sub");
 const ramTopProcSub = document.getElementById("ram-top-proc-sub");
 
 const ssdRing = document.getElementById("ssd-ring");
-const ssdGaugeContainer = document.getElementById("ssd-gauge-container");
 const ssdFreeSub = document.getElementById("ssd-free-sub");
 
 const netVal = document.getElementById("net-val");
