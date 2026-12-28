@@ -222,6 +222,7 @@ namespace DesktopHtmlHost
             if (sender is not CheckBox box) return;
             bool wanted = box.Checked;
             box.Enabled = false;
+            bool refused = false;
             try
             {
                 if (wanted)
@@ -240,11 +241,13 @@ namespace DesktopHtmlHost
             catch (Exception ex)
             {
                 Program.LogDebug("Priority startup change failed: " + ex.Message);
+                refused = true;
                 SetStatus(L("Windows a refusé de modifier le démarrage prioritaire.", "Windows refused to change priority startup."), Danger);
             }
             if (IsDisposed) return;
             box.CheckedChanged -= TogglePriorityStartup;
-            box.Checked = PriorityStartup.IsEnabled;
+            // As the task is now. After a failure, a Task Scheduler that does not answer says nothing: as it was.
+            box.Checked = refused ? PriorityStartup.TaskPresent ?? !wanted : PriorityStartup.IsEnabled;
             startupNote.Text = StartupNoteText(box.Checked);
             box.CheckedChanged += TogglePriorityStartup;
             box.Enabled = true;

@@ -49,6 +49,27 @@ namespace DesktopHtmlHost
             }
         }
 
+        // Removes the logon task and makes sure that it is gone: Windows can refuse, and the setting then said "off" while the
+        // task went on starting NexusWpp (28/12/2026). A task that is not there is no failure; anything else is thrown.
+        internal static void RemoveTask(Action delete, Func<bool> exists)
+        {
+            try { delete(); }
+            catch (FileNotFoundException) { }
+            if (exists()) throw new InvalidOperationException("Task Scheduler kept the task " + TaskName + ".");
+        }
+
+        static bool TaskExists()
+        {
+            try { RootFolder().GetTask(TaskName); return true; }
+            catch (FileNotFoundException) { return false; }
+        }
+
+        // Null when Task Scheduler does not answer: neither on nor off.
+        internal static bool? TaskPresent
+        {
+            get { try { return TaskExists(); } catch (Exception) { return null; } }
+        }
+
         internal static string BuildTaskXml(string user, string launcher)
         {
             string u = System.Security.SecurityElement.Escape(user), l = System.Security.SecurityElement.Escape(launcher);
@@ -83,10 +104,16 @@ namespace DesktopHtmlHost
             Program.LogDebug("Priority startup enabled (logon task " + TaskName + ").");
         }
 
-        // Returns false when the user turned NexusWpp off in Settings > Apps > Startup.
+        // Returns false when the user turned NexusWpp off in Settings > Apps > Startup. Throws when Windows keeps the task: the
+        // package startup task then stays off, or NexusWpp would be started twice.
         internal static async Task<bool> DisableAsync()
         {
-            try { RootFolder().DeleteTask(TaskName, 0); } catch { }
+            RemoveTask(() => RootFolder().DeleteTask(TaskName, 0), TaskExists);
+            return await PackageStartupOnAsync();
+        }
+
+        static async Task<bool> PackageStartupOnAsync()
+        {
             StartupTask startup = await PackageStartupTask();
             StartupTaskState state = startup.State == StartupTaskState.Disabled ? await startup.RequestEnableAsync() : startup.State;
             Program.LogDebug("Priority startup disabled; package startup task " + state + ".");
@@ -101,7 +128,14 @@ namespace DesktopHtmlHost
             try
             {
                 bool task = IsEnabled;
-                if (task && !File.Exists(LauncherPath)) { await DisableAsync(); return; }
+                if (task && !File.Exists(LauncherPath))
+                {
+                    // Kept by Windows or not, that task starts nothing any more: the package's own startup is back in any case.
+                    try { RemoveTask(() => RootFolder().DeleteTask(TaskName, 0), TaskExists); }
+                    catch (Exception ex) { Program.LogDebug("Priority startup task without its alias not removed: " + ex.Message); }
+                    await PackageStartupOnAsync();
+                    return;
+                }
                 if (!task) return;
                 // Rewritten at each launch so a task made by an earlier version gets the current settings.
                 RegisterLogonTask();

@@ -65,6 +65,26 @@ try {
     Check ((Get-ItemProperty -Path $uninstallKey).DisplayVersion -eq $version) 'Installed apps entry carries the version'
     Install-Silently 'silent upgrade'
 
+    # A folder whose security changed since (a file owned by someone else): removed whole once the uninstaller has closed, its
+    # Installed apps entry with it, never before.
+    $foreign = Join-Path $installDir 'foreign.txt'
+    Set-Content -LiteralPath $foreign -Value 'x'
+    $acl = Get-Acl -LiteralPath $foreign
+    $acl.SetOwner([Security.Principal.WindowsIdentity]::GetCurrent().User)
+    Set-Acl -LiteralPath $foreign -AclObject $acl
+    $held = [IO.File]::Open((Join-Path $installDir 'LICENSE.txt'), 'Open', 'Read', 'None')
+    try {
+        $later = Start-Process -FilePath (Join-Path $installDir 'NexusWppSetup.exe') -ArgumentList '/uninstall', '/silent' -Wait -PassThru
+        Check ($later.ExitCode -eq 1) "silent uninstall of a folder others may write to, with a file in use, exits with 1 (got $($later.ExitCode))"
+        Check ((Test-Path -LiteralPath $uninstallKey) -and (Test-Path -LiteralPath (Join-Path $installDir 'NexusWppSetup.exe'))) 'while a file is held, the entry and the uninstaller stay'
+    } finally { $held.Dispose() }
+    $later = Start-Process -FilePath (Join-Path $installDir 'NexusWppSetup.exe') -ArgumentList '/uninstall', '/silent' -Wait -PassThru
+    Check ($later.ExitCode -eq 0) "silent uninstall of a folder others may write to exits with 0 (got $($later.ExitCode))"
+    Wait-FolderRemoval
+    Start-Sleep -Seconds 2
+    Check (-not (Test-Path -LiteralPath $uninstallKey)) 'the entry goes with the folder'
+    Install-Silently 'silent install after it'
+
     # A file another program keeps open: the uninstall fails and can be started again, never a success with files left.
     $held = [IO.File]::Open((Join-Path $installDir 'LICENSE.txt'), 'Open', 'Read', 'None')
     try {

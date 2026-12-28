@@ -359,6 +359,43 @@ public sealed class FeatureRegressionTests
         return new WeakReference(network);
     }
 
+    // Windows can refuse to delete the logon task: "off" was announced all the same.
+    [Fact]
+    public void PriorityStartupIsOffOnlyOnceItsTaskIsGone()
+    {
+        bool there = true;
+        PriorityStartup.RemoveTask(() => there = false, () => there);
+        Assert.False(there);
+        PriorityStartup.RemoveTask(() => throw new FileNotFoundException(), () => false); // it was not there
+        Assert.Throws<InvalidOperationException>(() => PriorityStartup.RemoveTask(() => { }, () => true));
+        Assert.Throws<UnauthorizedAccessException>(() => PriorityStartup.RemoveTask(() => throw new UnauthorizedAccessException(), () => true));
+    }
+
+    // A table Windows does not give is not a PC without adapters: the rate is unknown, never zero.
+    [Fact]
+    public void AnUnreadableInterfaceTableIsNoZeroRate()
+    {
+        using var network = new NetworkTelemetry();
+        network.UpdateFromInterfaceCounters([]);
+        System.Threading.Thread.Sleep(150);
+        network.UpdateFromInterfaceCounters([]);
+        Assert.Equal((0L, 0L), (network.RxKBps, network.TxKBps)); // really none
+        network.UpdateFromInterfaceCounters((System.Collections.Generic.List<InterfaceTable.Row>?)null);
+        Assert.Equal((-1L, -1L), (network.RxKBps, network.TxKBps));
+        network.UpdateFromInterfaceCounters([]); // the next reading has nothing to be compared with
+        Assert.Equal((-1L, -1L), (network.RxKBps, network.TxKBps));
+    }
+
+    // Two Wi-Fi cards connected: the signal is the one of the card named on the screen.
+    [Fact]
+    public void WifiSignalIsReadFromTheCardShown()
+    {
+        var card = Guid.NewGuid();
+        Assert.True(NetworkTelemetry.IsLink(card, card.ToString("B").ToUpperInvariant()));
+        Assert.False(NetworkTelemetry.IsLink(Guid.NewGuid(), card.ToString("B")));
+        Assert.False(NetworkTelemetry.IsLink(card, null));
+    }
+
     [Fact]
     public void Network()
     {
@@ -428,7 +465,7 @@ public sealed class FeatureRegressionTests
     [Fact]
     public void InterfaceTableMatchesDotNet()
     {
-        var rows=InterfaceTable.Read();
+        var rows=InterfaceTable.Read()!;
         Assert.NotEmpty(rows);
         int compared=0;
         foreach(var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()) {

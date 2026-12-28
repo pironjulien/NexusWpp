@@ -142,6 +142,20 @@ namespace DesktopHtmlHost
 
         void UpdateFromInterfaceCounters()
         {
+            UpdateFromInterfaceCounters(InterfaceTable.Read());
+        }
+
+        internal void UpdateFromInterfaceCounters(List<InterfaceTable.Row>? table)
+        {
+            if (table == null)
+            {
+                // Windows did not answer: unknown, and no baseline to compare the next reading with. Taken for a PC without any
+                // adapter, it showed a rate of zero.
+                RxKBps = TxKBps = -1;
+                previousBytes.Clear();
+                previousBytesMs = -1;
+                return;
+            }
             long now = clock.ElapsedMilliseconds;
             double seconds = previousBytesMs < 0 ? 0 : (now - previousBytesMs) / 1000.0;
             var current = new Dictionary<string, long[]>();
@@ -149,7 +163,7 @@ namespace DesktopHtmlHost
             bool compared = false;
             var counted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var adapter in adapters) counted.Add(adapter.Id);
-            foreach (var ni in InterfaceTable.Read())
+            foreach (var ni in table)
             {
                 if (!ni.Up || !counted.Contains(ni.Id)) continue;
                 var bytes = new[] { ni.BytesReceived, ni.BytesSent };
@@ -203,7 +217,7 @@ namespace DesktopHtmlHost
 
             // Behind a Hyper-V external switch, the physical card has no address of its own and .NET does not report it as
             // connected: the interface table of Windows does.
-            if (!found.Exists(a => a.Physical && a.HasAddress && a.HasGateway)) AddUplinks(found, InterfaceTable.Read());
+            if (!found.Exists(a => a.Physical && a.HasAddress && a.HasGateway)) AddUplinks(found, InterfaceTable.Read() ?? []);
 
             Candidate? link = ChooseIdentity(found, out Candidate? addressed);
             adapters = found.Where(a => a.Physical || a == link).Select(a => new Adapter { Id = a.Id, PdhInstance = PdhInstanceName(a.Description) }).ToList();
@@ -212,6 +226,8 @@ namespace DesktopHtmlHost
             Gateway = addressed?.Ipv4Gateway;
             Name = link?.Description ?? "";
             Type = link == null ? "none" : link.WiFi ? "Wi-Fi" : "Ethernet";
+            if (linkId != link?.Id) lastWifiMs = -1; // another card: its signal is read at once
+            linkId = link?.Id;
             LinkSpeedMbps = link?.LinkMbps ?? 0;
         }
 
@@ -258,6 +274,7 @@ namespace DesktopHtmlHost
         internal const int WlanOpcodeRssi = 0x10000102;
         const int ERROR_ACCESS_DENIED = 5;
         bool wlanUnavailable;
+        string? linkId; // the card named on the screen, as Windows identifies it
         long lastWifiMs = -1;
         int cachedWifiSignal = -1;
 
@@ -267,7 +284,14 @@ namespace DesktopHtmlHost
             return Math.Max(0, Math.Min(100, 2 * (dbm + 100)));
         }
 
-        // Signal quality (0-100) of the connected Wi-Fi interface, or -1.
+        // Whether this Wi-Fi interface is the card named on the screen: with two cards connected, the best signal of both was
+        // shown under the name of one.
+        internal static bool IsLink(Guid wlanInterface, string? link)
+        {
+            return Guid.TryParse(link, out Guid shown) && shown == wlanInterface;
+        }
+
+        // Signal quality (0-100) of the Wi-Fi card named on the screen, or -1.
         internal int WifiSignal()
         {
             if (Type != "Wi-Fi" || wlanUnavailable) return -1;
@@ -287,13 +311,14 @@ namespace DesktopHtmlHost
                 // WLAN_INTERFACE_INFO_LIST: dwNumberOfItems(4) + dwIndex(4) + items of
                 // GUID(16) + description WCHAR[256](512) + state(4) = 532 bytes.
                 int count = Marshal.ReadInt32(listPtr, 0);
-                int best = -1;
+                int signal = -1;
                 for (int i = 0; i < count; i++)
                 {
                     IntPtr infoPtr = new IntPtr(listPtr.ToInt64() + 8 + ((long)i * 532));
                     if (Marshal.ReadInt32(infoPtr, 528) != 1) continue; // wlan_interface_state_connected
 
                     Guid ifaceGuid = Marshal.PtrToStructure<Guid>(infoPtr);
+                    if (!IsLink(ifaceGuid, linkId)) continue;
                     uint dataSize;
                     IntPtr dataPtr;
                     int status = WlanApi.WlanQueryInterface(handle, ifaceGuid, WlanOpcodeRssi, IntPtr.Zero, out dataSize, out dataPtr, IntPtr.Zero);
@@ -310,12 +335,12 @@ namespace DesktopHtmlHost
                         if (dataSize >= 4)
                         {
                             int dbm = Marshal.ReadInt32(dataPtr);
-                            if (dbm < 0 && dbm > -128) best = Math.Max(best, RssiToQuality(dbm));
+                            if (dbm < 0 && dbm > -128) signal = RssiToQuality(dbm);
                         }
                     }
                     finally { WlanApi.WlanFreeMemory(dataPtr); }
                 }
-                return cachedWifiSignal = best;
+                return cachedWifiSignal = signal;
             }
             catch (Exception)
             {
@@ -349,10 +374,11 @@ namespace DesktopHtmlHost
         private const int RowSize = 1352, GuidAt = 12, AliasAt = 28, DescriptionAt = 542, TextLength = 257, TypeAt = 1128, FlagsAt = 1152,
             OperStatusAt = 1156, MediaStateAt = 1164, TransmitSpeedAt = 1192, ReceivedAt = 1208, SentAt = 1280;
 
-        internal static List<Row> Read()
+        // Null when Windows does not answer: not a PC without interfaces.
+        internal static List<Row>? Read()
         {
             var rows = new List<Row>();
-            if (GetIfTable2(out byte* table) != 0 || table == null) return rows;
+            if (GetIfTable2(out byte* table) != 0 || table == null) return null;
             try
             {
                 int count = *(int*)table;

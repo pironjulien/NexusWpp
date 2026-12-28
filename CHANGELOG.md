@@ -7,6 +7,16 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.15.0] - 2026-12-28
+
+### Fixed
+- Turning priority startup off says so only once Windows has removed its task. A refusal was ignored: the settings announced it off, and
+  the task went on starting NexusWpp.
+- Network rates: when Windows does not give its list of adapters, the rate is unknown instead of zero.
+- With two Wi-Fi cards connected, the signal shown is the one of the card named on the screen, no longer the best of both.
+- Uninstalling the desktop version from a folder others may write to: it fails when a file is in use, with everything in place to try
+  again, and NexusWpp leaves Installed apps once its folder is gone, no longer before.
+
 ## [1.1.14.0] - 2026-12-28
 
 ### Fixed
@@ -977,7 +987,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.14.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.15.0...HEAD
+[1.1.15.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.14.0...v1.1.15.0
 [1.1.14.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.13.0...v1.1.14.0
 [1.1.13.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.12.0...v1.1.13.0
 [1.1.12.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.11.0...v1.1.12.0

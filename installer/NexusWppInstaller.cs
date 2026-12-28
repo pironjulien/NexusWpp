@@ -202,23 +202,27 @@ namespace NexusWppInstaller
             RemoveStartMenuShortcut();
             progress.Report(70, T("Removing the files...", "Suppression des fichiers..."));
             bool runsFromInstallDir = IsInside(InstallDir, SelfPath);
+            bool trusted = installDirReady;
             if (Directory.Exists(InstallDir))
             {
-                bool trusted = installDirReady;
                 installDirReady = false; // the log folder is going away
                 if (runsFromInstallDir)
                 {
                     // Everything but this executable goes now: a file that stays fails the uninstall instead of being left
                     // behind after a success. A folder others may write to is only removed at the end, by cmd.
                     if (trusted) RemoveAllButThisExecutable();
+                    else if (WaitForFilesInUse(InstallDir) is { } held)
+                        throw new IOException(T(held + " is in use. Close the program that uses it, then uninstall again.", held + " est utilisé. Fermez le programme qui l'utilise, puis désinstallez à nouveau."));
                 }
                 else if (trusted) RemoveDirectoryTree(InstallDir);
                 else SetAsideInstallDir();
             }
 
-            // Last: when the files could not be removed, the entry is still there to try again.
+            // Last: when the files could not be removed, the entry is still there to try again. When the whole folder waits for
+            // the end of this process, the entry goes with it (ScheduleInstallDirectoryRemoval), never before.
             progress.Report(84, T("Removing the Installed apps entry...", "Suppression de l'entrée Applications installées..."));
-            RemoveUninstallEntry();
+            entryGoesWithFolder = runsFromInstallDir && !trusted;
+            if (!entryGoesWithFolder) RemoveUninstallEntry();
 
             progress.Report(100, T("Uninstall complete.", "Désinstallation terminée."));
             return runsFromInstallDir;
@@ -973,15 +977,53 @@ namespace NexusWppInstaller
             SecureItem(destination, false);
         }
 
+        // Removes the folder, retrying for a minute, then its Installed apps entry (when given) once the folder is gone. Always the
+        // folder by its own name, never what it holds by theirs: others may write to it, and put a link to another folder in its
+        // place meanwhile. rmdir then removes that link alone; a deletion file by file would empty its target.
+        internal static string FolderRemoval(string folder, string? entry)
+        {
+            string dir = "\"" + folder + "\"";
+            string loop = "for /l %i in (1,1,60) do @if exist " + dir + " (rmdir /s /q " + dir + " 2>nul & if exist " + dir + " ping -n 2 127.0.0.1 >nul)";
+            return entry == null ? "/d /c " + loop : "/d /c (" + loop + ") & if not exist " + dir + " reg delete \"" + entry + "\" /f >nul";
+        }
+
+        // Up to 10 seconds, as RemoveAllButThisExecutable: the wallpaper just stopped may still release its files.
+        private static string? WaitForFilesInUse(string folder)
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+            string? held;
+            while ((held = FindFileInUse(folder)) != null && clock.ElapsedMilliseconds < 10000) Thread.Sleep(500);
+            return held;
+        }
+
+        // A file of the folder that another program holds, or null. Links are not followed; nothing is written.
+        internal static string? FindFileInUse(string folder)
+        {
+            var pending = new Stack<DirectoryInfo>();
+            pending.Push(new DirectoryInfo(folder));
+            while (pending.TryPop(out DirectoryInfo? directory))
+            {
+                if ((directory.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                foreach (FileSystemInfo item in directory.EnumerateFileSystemInfos())
+                {
+                    if (item is DirectoryInfo child) { pending.Push(child); continue; }
+                    if ((item.Attributes & FileAttributes.ReparsePoint) != 0 || string.Equals(item.FullName, SelfPath, StringComparison.OrdinalIgnoreCase)) continue;
+                    try { using (new FileStream(item.FullName, FileMode.Open, FileAccess.Read, FileShare.None)) { } }
+                    catch (UnauthorizedAccessException) { }
+                    catch (FileNotFoundException) { }
+                    catch (IOException) { return item.FullName; }
+                }
+            }
+            return null;
+        }
+
         // False when the removal could not be started: the folder and this executable stay.
         private static bool ScheduleInstallDirectoryRemoval()
         {
             // The setup executable inside the folder stays locked until this process has exited, and `timeout`
             // fails at once without a console: retry the removal about once a second (ping as the delay) for
             // up to a minute, until the folder is gone.
-            string dir = "\"" + InstallDir + "\"";
-            string cmd = "/d /c for /l %i in (1,1,60) do @if exist " + dir + " (rmdir /s /q " + dir
-                + " 2>nul & if exist " + dir + " ping -n 2 127.0.0.1 >nul)";
+            string cmd = FolderRemoval(InstallDir, entryGoesWithFolder ? "HKLM\\" + UninstallKeyPath : null);
             ProcessStartInfo psi = new ProcessStartInfo();
             psi.FileName = Path.Combine(Environment.SystemDirectory, "cmd.exe");
             psi.Arguments = cmd;
@@ -1141,6 +1183,7 @@ namespace NexusWppInstaller
         }
 
         private static bool installDirReady;
+        private static bool entryGoesWithFolder;
 
         private static string LogPath
         {
