@@ -52,12 +52,11 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.13.0)
+### Nouveautés de cette version (1.1.15.0)
 
-- Plus léger : environ un quart de mémoire graphique en moins, avec la même image (mesuré sur une GeForce RTX 4080 SUPER en 2560 × 1440).
-- Corrigé : quand le débit réseau ne peut pas être lu un instant, la carte garde la dernière valeur au lieu de tomber à zéro.
-- Corrigé : avec un réseau Hyper-V, le débit est de nouveau affiché dès le retour sur le bureau.
-- Corrigé : sur un petit écran, le radar s'adapte dès qu'un disque, une carte graphique ou un NPU apparaît.
+- Corrigé : le démarrage prioritaire n'est dit désactivé qu'une fois sa tâche vraiment retirée par Windows.
+- Corrigé : quand Windows ne donne pas la liste des cartes réseau, le débit est inconnu au lieu de tomber à zéro.
+- Corrigé : avec deux cartes Wi-Fi connectées, le signal affiché est celui de la carte nommée à l'écran.
 
 ---
 
@@ -107,9 +106,8 @@ Privacy: everything is measured locally. No account, no ads. NexusWpp collects a
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.13.0)
+### What's new in this version (1.1.15.0)
 
-- Lighter: about a quarter less graphics memory, with the same picture (measured on a GeForce RTX 4080 SUPER at 2560 × 1440).
-- Fixed: when the network rates cannot be read for a moment, the card keeps the last value instead of dropping to zero.
-- Fixed: on a Hyper-V network, the rates show again as soon as you return to the desktop.
-- Fixed: on a small screen, the radar adapts as soon as a disk, a graphics card or an NPU appears.
+- Fixed: priority startup is said to be off only once Windows has really removed its task.
+- Fixed: when Windows does not give its list of network adapters, the rate is unknown instead of dropping to zero.
+- Fixed: with two Wi-Fi cards connected, the signal shown is the one of the card named on the screen.
