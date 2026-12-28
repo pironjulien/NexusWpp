@@ -306,6 +306,9 @@ sealed class RuntimePauseRegression : Form
                 const noRates=JSON.parse(JSON.stringify(lastTelemetry));noRates.network.lan=noRates.network.wifi=-1;updateDOM(noRates);finishRingTweens();");
             await Check("netBefore.node>0 && netRing.style.strokeDashoffset===netBefore.ring && telemetryNodes.net.value===netBefore.node && telemetryNodes.net.stale && netGaugeContainer.getAttribute('aria-valuenow')===netBefore.aria && netGaugeContainer.hasAttribute('aria-valuetext')", "unreadable network rates keep the last ring and map value, announced as stale");
             await Check("cardHistories.find(h=>h.id==='net-card').values.slice(-1)[0]===null", "unreadable network rates leave a gap in the history, not a zero");
+            await Check("netCard.classList.contains('sensor-stale') && netCard.querySelector('.critical-alert').textContent===t('alert.sensorsStale')", "held network rates get the stale badge, like every other card");
+            await view.CoreWebView2.ExecuteScriptAsync("lastValues.values.delete('net.total');updateDOM(noRates);");
+            await Check("!netGaugeContainer.hasAttribute('aria-valuenow') && netGaugeContainer.getAttribute('aria-valuetext')===t('aria.unavailable')", "network rates never read are announced as unavailable, not 0 %");
 
             // A filled circle or a circular clip on the radar makes Chromium keep a four-sample copy of the whole canvas
             // (about 30 MB of graphics memory at 2560 x 1440): the discs are round pen tips.

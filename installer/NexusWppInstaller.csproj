@@ -53,6 +53,7 @@
 
   <ItemGroup>
     <Compile Include="NexusWppInstaller.cs" />
+    <Compile Include="PayloadFiles.cs" />
     <Compile Include="$(ReleaseVersionSource)" />
     <EmbeddedResource Include="$(PayloadZip)" LogicalName="NexusWpp.Payload.zip" />
   </ItemGroup>

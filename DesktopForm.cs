@@ -135,6 +135,11 @@ namespace DesktopHtmlHost
         [LibraryImport("user32.dll")]
         private static partial IntPtr GetParent(IntPtr hWnd);
 
+        private const uint GA_ROOT = 2;
+
+        [LibraryImport("user32.dll")]
+        private static partial IntPtr GetAncestor(IntPtr hWnd, uint flags);
+
         [LibraryImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool IsWindow(IntPtr hWnd);
@@ -289,6 +294,9 @@ namespace DesktopHtmlHost
             SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
             SystemEvents.PowerModeChanged += SystemEvents_PowerModeChanged;
             SystemEvents.SessionSwitch += SystemEvents_SessionSwitch;
+            // Read once subscribed, so that no change is missed: a window recreated in a disconnected or locked session gets
+            // no event before the return, and the wallpaper ran for nobody until then.
+            sessionInactive = ReadSessionInactive();
             SystemEvents.SessionEnded += SystemEvents_SessionEnded;
 
             CreateTrayIcon();

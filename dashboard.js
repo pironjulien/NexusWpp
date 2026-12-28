@@ -270,15 +270,6 @@ function formatUsedTotal(usedGb, totalGb, totalDigits = 0) {
     return `${num(usedGb, 1)} / ${num(totalGb, totalDigits)} ${GB}`;
 }
 
-// Compact rate inside a map node: "16 Ko/s", "2,4 Mo/s", "38 Mo/s", "13 Go/s".
-function formatRateShort(kbVal) {
-    if (kbVal < 1024) return `${num(Math.round(kbVal))} ${KB}/s`;
-    const mb = kbVal / 1024;
-    if (mb < 1024) return `${num(mb, mb < 10 ? 1 : 0)} ${MB}/s`;
-    const gb = mb / 1024;
-    return `${num(gb, gb < 10 ? 1 : 0)} ${GB}/s`;
-}
-
 function formatNetSpeed(kbVal) {
     if (kbVal === 0) return `${num(0, 1)} ${KB}/s`;
     if (kbVal < 1024) return `${num(kbVal, 1)} ${KB}/s`;
@@ -481,7 +472,7 @@ function updateDOM(stats) {
     // Network circular gauge & absolute speed rendering
     // -1: rates unreadable this tick; the gauge, the map node and the texts hold the last reading.
     const netRatesValid = NexusTelemetry.valid(stats.network.lan) && NexusTelemetry.valid(stats.network.wifi);
-    const netRate = lastValues.take("net.total", netRatesValid ? stats.network.lan + stats.network.wifi : null);
+    const netRate = track(netCard, lastValues.take("net.total", netRatesValid ? stats.network.lan + stats.network.wifi : null));
     const totalNetKb = netRate.value || 0;
 
     // Dynamic value display
@@ -499,7 +490,7 @@ function updateDOM(stats) {
     const linkSpeedKb = getNetworkLinkSpeedKb(stats);
     const netPercent = totalNetKb > 0 && linkSpeedKb > 0 ? Math.min(100, Math.max(1, Math.round((totalNetKb / linkSpeedKb) * 100))) : 0;
     setCircularProgress(netRing, netPercent);
-    setGaugeAria(netGaugeContainer, { value: netPercent, stale: netRate.stale });
+    setGaugeAria(netGaugeContainer, { value: netRate.value === null ? null : netPercent, stale: netRate.stale });
 
     // Dynamic formatting for Send / Receive speeds
 

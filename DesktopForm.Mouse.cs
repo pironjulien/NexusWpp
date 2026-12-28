@@ -136,7 +136,10 @@ namespace DesktopHtmlHost
             if (hit == renderWindow || hit == hostWindow) return true;
             if (hostWindow != IntPtr.Zero && IsChild(hostWindow, hit)) return true;
             string cls = GetWindowClassName(hit);
-            return cls == "Progman" || cls == "WorkerW" || cls == "SHELLDLL_DefView" || cls == "SysListView32";
+            if (cls != "Progman" && cls != "WorkerW" && cls != "SHELLDLL_DefView" && cls != "SysListView32") return false;
+            // Applications use these classes too (the lists of Registry Editor or 7-Zip): only the desktop's own are below its root.
+            string root = GetWindowClassName(GetAncestor(hit, GA_ROOT));
+            return root == "Progman" || root == "WorkerW";
         }
 
         // Panel rectangle reported by the page, limited to the wallpaper client area.

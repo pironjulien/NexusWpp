@@ -41,6 +41,7 @@
   <ItemGroup>
     <Compile Include="$(NexusWppRoot)*.cs" Link="Host\%(Filename)%(Extension)" />
     <Compile Include="$(ReleaseVersionSource)" Link="Host\ReleaseVersion.cs" />
+    <Compile Include="$(NexusWppRoot)installer\PayloadFiles.cs" Link="Installer\PayloadFiles.cs" />
     <Using Include="Xunit" />
     <AssemblyMetadata Include="NexusWpp.Repository" Value="$(NexusWppRoot)" />
   </ItemGroup>

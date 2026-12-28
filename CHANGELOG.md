@@ -7,6 +7,18 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+### Fixed
+- A click on a list of another application (7-Zip, for example) placed over the power panel no longer goes to the wallpaper, where it
+  could change the Windows power mode without being seen.
+- After a Remote Desktop disconnection, the wallpaper stays paused until the return. Windows recreates its window at that moment, and
+  it went on working for nobody.
+- Network card: when the rates cannot be read, it gets the same "stale" badge as the other cards, and a screen reader hears
+  "unavailable" instead of 0 % when they never were. With two network cards, the traffic of one that has no Windows counter is no
+  longer missing from the total.
+- Desktop version: an update that stops while copying its files (disk full) leaves the installed version whole instead of a mix of
+  both.
+- Development scripts: the benchmark counts only the errors of its own run, and the graphics profile compares with the page as it is.
+
 ## [1.1.15.0] - 2026-12-28
 
 ### Fixed

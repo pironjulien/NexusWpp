@@ -31,8 +31,8 @@ public sealed class FeatureRegressionTests
         Assert.Equal("X NPU",TelemetryCollector.ChooseNpu([Device("Other accelerator",TelemetryCollector.ComputeAcceleratorClass),Device("X NPU",TelemetryCollector.ComputeAcceleratorClass)])?.Name);
         Assert.Null(TelemetryCollector.ChooseNpu([Device("USB Input Device"),Device("",TelemetryCollector.ComputeAcceleratorClass),Device("HID-compliant input")]));
         // The real queries run on this PC (syntax and fields); what they return depends on its hardware.
-        Assert.NotNull(TelemetryCollector.QueryNpuCandidates("Win32_PnPSignedDriver","DeviceName","DriverVersion","DriverDate"));
-        Assert.NotNull(TelemetryCollector.QueryNpuCandidates("Win32_PnPEntity","Name",null,null));
+        Assert.NotNull(TelemetryCollector.QueryNpuCandidates("Win32_PnPSignedDriver","DeviceName"));
+        Assert.NotNull(TelemetryCollector.QueryNpuCandidates("Win32_PnPEntity","Name"));
     }
 
     [Fact]
@@ -384,6 +384,20 @@ public sealed class FeatureRegressionTests
         Assert.Equal((-1L, -1L), (network.RxKBps, network.TxKBps));
         network.UpdateFromInterfaceCounters([]); // the next reading has nothing to be compared with
         Assert.Equal((-1L, -1L), (network.RxKBps, network.TxKBps));
+    }
+
+    // One card has its counter, the other does not (behind a virtual switch, or just plugged in): the traffic of the second
+    // was missing from the total. The interface table is then read instead.
+    [Fact]
+    public void ARateMissingOneCardIsNotATotal()
+    {
+        var rows = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, double>> { new("wifi card", 2048), new("Other", 4096) };
+        Assert.True(NetworkTelemetry.SumKBps(["Wifi card"], rows, out long kilobytes));
+        Assert.Equal(2, kilobytes);
+        Assert.False(NetworkTelemetry.SumKBps(["Wifi card", "Ethernet card"], rows, out _));
+        Assert.False(NetworkTelemetry.SumKBps(["Ethernet card"], rows, out _));
+        Assert.True(NetworkTelemetry.SumKBps([], rows, out kilobytes)); // no adapter: really no traffic
+        Assert.Equal(0, kilobytes);
     }
 
     // Two Wi-Fi cards connected: the signal is the one of the card named on the screen.

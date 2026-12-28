@@ -101,7 +101,8 @@ namespace DesktopHtmlHost
                     var sent = perf.Instances(PdhSent);
                     // An adapter without its own counter (a virtual switch) is read from the interface table below:
                     // no matching row is not a rate of zero.
-                    if (received != null && sent != null && SumKBps(received, out long rx) && SumKBps(sent, out long tx))
+                    var instances = adapters.ConvertAll(adapter => adapter.PdhInstance);
+                    if (received != null && sent != null && SumKBps(instances, received, out long rx) && SumKBps(instances, sent, out long tx))
                     {
                         RxKBps = rx;
                         TxKBps = tx;
@@ -127,17 +128,16 @@ namespace DesktopHtmlHost
             UpdateFromInterfaceCounters();
         }
 
-        // False when adapters are counted and none of them has a row.
-        bool SumKBps(List<KeyValuePair<string, double>> rows, out long kilobytes)
+        // False when a counted adapter has no row: the sum of the others would miss its traffic.
+        internal static bool SumKBps(IEnumerable<string> instances, List<KeyValuePair<string, double>> rows, out long kilobytes)
         {
-            var wanted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var adapter in adapters) wanted.Add(adapter.PdhInstance);
+            var wanted = new HashSet<string>(instances, StringComparer.OrdinalIgnoreCase);
+            var matched = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             double total = 0;
-            bool matched = wanted.Count == 0;
             foreach (var row in rows)
-                if (wanted.Contains(row.Key)) { total += Math.Max(0, row.Value); matched = true; }
+                if (wanted.Contains(row.Key)) { total += Math.Max(0, row.Value); matched.Add(row.Key); }
             kilobytes = (long)(total / 1024.0);
-            return matched;
+            return matched.Count == wanted.Count;
         }
 
         void UpdateFromInterfaceCounters()

@@ -91,11 +91,9 @@ sealed class GraphicsProfile : Form
                   s.gpu.utilization=35+Math.round(16*Math.cos(window.profileTick/4)); updateDOM(s);},500);
                 window.profileStyle=document.createElement('style');document.head.append(profileStyle);");
             var variants = new Dictionary<string, string> {
-                {"baseline", ".ring-fill{transition-duration:.55s!important}"},
-                {"short-transitions", ".ring-fill{transition-duration:.18s!important}"},
+                {"baseline", ""},
                 {"contained-layers", ".glass-panel{transform:none!important;will-change:auto!important;isolation:isolate}.ring-fill,#physics-canvas{will-change:auto!important}"},
-                {"halos", ".ring-fill{filter:none!important}"},
-                {"short-halos", ".ring-fill{transition-duration:.18s!important;filter:none!important}"}
+                {"halos", ".ring-fill{filter:none!important}"}
             };
             var results = new List<object>();
             for (int run=0; run<3; run++) {

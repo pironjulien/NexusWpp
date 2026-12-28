@@ -89,10 +89,15 @@ function Invoke-NexusBenchmarkRun {
 
     # Without the log, zero errors would be reported whatever happened.
     if (!(Test-Path -LiteralPath $LogPath)) { throw "Log not found: $LogPath" }
-    $recentLog = @(Get-Content -LiteralPath $LogPath -Tail 160)
+    # Only what this run wrote, from its first dated line on: an older error would be counted again in every run.
+    $since = $startMarker.ToString('yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
+    $started = $false
+    $recentLog = @(Get-Content -LiteralPath $LogPath | Where-Object {
+        if (-not $started -and $_ -match '^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]') { $started = $Matches[1] -ge $since }
+        $started
+    })
 
     $attach = $recentLog | Select-String -Pattern "Wallpaper attached after ([0-9.]+)s" | Select-Object -Last 1
-    $request = $recentLog | Select-String -Pattern "\[(.*?)\] REQUEST_TELEMETRY" | Select-Object -Last 1
     $errors = @($recentLog | Select-String -Pattern "CONSOLE_ERROR|\] ERROR:|Telemetry .*error|UpdateTopProcesses error|Violation")
 
     $attachSeconds = $null
@@ -106,7 +111,6 @@ function Invoke-NexusBenchmarkRun {
         StartedAt = $startMarker.ToString("s")
         DurationSeconds = $DurationSeconds
         AttachSeconds = $attachSeconds
-        LastRequestTelemetry = if ($request) { $request.Line } else { $null }
         ErrorCountRecent = $errors.Count
         AvgCpuCores = [Math]::Round($avgCpuCores, 4)
         AvgCpuPercentOfOneCore = [Math]::Round($avgCpuPercentOneCore, 2)

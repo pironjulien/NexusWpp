@@ -28,7 +28,6 @@ namespace DesktopHtmlHost
         public int RamSpeedMts;
         public string RamType = "";
         public int RamModules;
-        public string NetworkName = "";
         public string IgpuInfo = "";
         public string IgpuDriver = "";
         public string IgpuDriverDate = "";
@@ -36,8 +35,6 @@ namespace DesktopHtmlHost
         public string DgpuDriverDate = "";
         public string GpuName = "";
         public string NpuName = "";
-        public string NpuDriver = "";
-        public string NpuDriverDate = "";
         public bool NpuDetected;
 
         private string igpuLuid = "";
@@ -761,7 +758,7 @@ namespace DesktopHtmlHost
 
         internal sealed class NpuCandidate
         {
-            internal string Name = "", ClassGuid = "", Driver = "", DriverDate = "";
+            internal string Name = "", ClassGuid = "";
         }
 
         // A device of the accelerator class first, by preference one named as an NPU; else a device named as an NPU
@@ -776,34 +773,29 @@ namespace DesktopHtmlHost
 
         private void DiscoverNpuDevice()
         {
-            NpuCandidate? npu = ChooseNpu(QueryNpuCandidates("Win32_PnPSignedDriver", "DeviceName", "DriverVersion", "DriverDate"))
-                ?? ChooseNpu(QueryNpuCandidates("Win32_PnPEntity", "Name", null, null));
+            NpuCandidate? npu = ChooseNpu(QueryNpuCandidates("Win32_PnPSignedDriver", "DeviceName"))
+                ?? ChooseNpu(QueryNpuCandidates("Win32_PnPEntity", "Name"));
             if (npu == null) return;
             NpuName = npu.Name;
             NpuDetected = true;
-            NpuDriver = npu.Driver;
-            NpuDriverDate = npu.DriverDate;
         }
 
         private static readonly string[] NpuNameWords = { "AI Boost", "Neural", "VPU", "Inference" };
 
         // The names only narrow the query; ChooseNpu decides. No '%NPU%' here: it also matches every "Input" device.
-        internal static List<NpuCandidate> QueryNpuCandidates(string table, string nameField, string? versionField, string? dateField)
+        internal static List<NpuCandidate> QueryNpuCandidates(string table, string nameField)
         {
             var devices = new List<NpuCandidate>();
-            string fields = nameField + ", ClassGuid" + (versionField == null ? "" : ", " + versionField) + (dateField == null ? "" : ", " + dateField);
             string filter = "ClassGuid = '" + ComputeAcceleratorClass + "'" +
                 string.Concat(NpuNameWords.Select(word => " OR " + nameField + " LIKE '%" + word + "%'"));
-            using (var searcher = new ManagementObjectSearcher("SELECT " + fields + " FROM " + table + " WHERE " + filter))
+            using (var searcher = new ManagementObjectSearcher("SELECT " + nameField + ", ClassGuid FROM " + table + " WHERE " + filter))
             {
                 foreach (ManagementObject obj in searcher.Get())
                 {
                     devices.Add(new NpuCandidate
                     {
                         Name = obj[nameField]?.ToString() ?? "",
-                        ClassGuid = obj["ClassGuid"]?.ToString() ?? "",
-                        Driver = versionField == null ? "" : obj[versionField]?.ToString() ?? "",
-                        DriverDate = dateField == null ? "" : WmiDate(obj[dateField])
+                        ClassGuid = obj["ClassGuid"]?.ToString() ?? ""
                     });
                 }
             }

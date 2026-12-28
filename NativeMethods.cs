@@ -50,6 +50,31 @@ namespace DesktopHtmlHost
         [LibraryImport("kernel32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static partial bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS lpSystemPowerStatus);
+
+        [LibraryImport("wtsapi32.dll", EntryPoint = "WTSQuerySessionInformationW")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool WTSQuerySessionInformation(IntPtr server, int sessionId, int infoClass, out IntPtr buffer, out int bytes);
+
+        [LibraryImport("wtsapi32.dll")]
+        private static partial void WTSFreeMemory(IntPtr memory);
+
+        // Session of this process: its number, WTS_CONNECTSTATE_CLASS and lock flags (WTSINFOEX level 1).
+        public static bool TryGetSessionState(out int sessionId, out int state, out int flags)
+        {
+            const int WTS_CURRENT_SESSION = -1, WTSSessionInfoEx = 25;
+            sessionId = state = flags = -1;
+            if (!WTSQuerySessionInformation(IntPtr.Zero, WTS_CURRENT_SESSION, WTSSessionInfoEx, out IntPtr buffer, out int bytes)) return false;
+            try
+            {
+                // The level is followed by a structure aligned on 8 bytes: SessionId, SessionState, SessionFlags.
+                if (bytes < 20 || Marshal.ReadInt32(buffer) != 1) return false;
+                sessionId = Marshal.ReadInt32(buffer, 8);
+                state = Marshal.ReadInt32(buffer, 12);
+                flags = Marshal.ReadInt32(buffer, 16);
+                return true;
+            }
+            finally { WTSFreeMemory(buffer); }
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]

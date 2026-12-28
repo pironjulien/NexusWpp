@@ -248,6 +248,26 @@ public sealed class HostSourceTests
         Assert.Equal(1, scans);
     }
 
+    // Explorer destroys the wallpaper window when a Remote Desktop session is disconnected; the new window gets no
+    // event before the return and ran for hours with nobody there. It reads the state itself, once subscribed.
+    [Fact]
+    public void ARecreatedWindowKnowsTheSessionIsInactive()
+    {
+        const int active = 0, disconnected = 4, locked = 0, unlocked = 1, unknown = -1;
+        Assert.False(DesktopHtmlHost.DesktopForm.IsSessionInactive(active, unlocked));
+        Assert.False(DesktopHtmlHost.DesktopForm.IsSessionInactive(active, unknown));
+        Assert.True(DesktopHtmlHost.DesktopForm.IsSessionInactive(active, locked));
+        Assert.True(DesktopHtmlHost.DesktopForm.IsSessionInactive(disconnected, unlocked));
+        Assert.True(DesktopHtmlHost.DesktopForm.IsSessionInactive(disconnected, unknown));
+        // The real call: the session number next to the state proves the offsets.
+        Assert.True(DesktopHtmlHost.Win32.TryGetSessionState(out int session, out int state, out int flags));
+        using (var current = System.Diagnostics.Process.GetCurrentProcess()) Assert.Equal(current.SessionId, session);
+        Assert.InRange(state, 0, 9);
+        Assert.InRange(flags, -1, 1);
+        Assert.Matches(@"SessionSwitch \+= SystemEvents_SessionSwitch;[^;]*\s+sessionInactive = ReadSessionInactive\(\);",
+            File.ReadAllText(Path.Combine(Repository.Root, "DesktopForm.cs")));
+    }
+
     // Explorer down for more than 30 s (crash, slow restart): the wallpaper keeps looking for the desktop layer,
     // every 2 s, instead of ending the app until the next sign-in.
     [Fact]

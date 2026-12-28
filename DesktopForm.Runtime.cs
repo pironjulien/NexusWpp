@@ -236,6 +236,18 @@ namespace DesktopHtmlHost
             return displayOff && !remoteSession;
         }
 
+        // Disconnected (any state but WTSActive) or locked (WTS_SESSIONSTATE_LOCK). An unknown lock state is not a locked session.
+        internal static bool IsSessionInactive(int state, int flags)
+        {
+            const int WTSActive = 0, WTS_SESSIONSTATE_LOCK = 0;
+            return state != WTSActive || flags == WTS_SESSIONSTATE_LOCK;
+        }
+
+        private static bool ReadSessionInactive()
+        {
+            return Win32.TryGetSessionState(out _, out int state, out int flags) && IsSessionInactive(state, flags);
+        }
+
         // Explorer may move WorkerW after the last display change was handled: the wallpaper moves with it, and
         // stayed shifted until the next display event. A few attempts per target, in case Windows refuses it.
         internal const int MaxPlacementAttempts = 5;

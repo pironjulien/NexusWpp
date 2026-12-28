@@ -28,6 +28,7 @@ const acceleratorRow = document.querySelector(".accelerator-row");
 const ramCard = document.getElementById("ram-card");
 const ssdCard = document.getElementById("ssd-card");
 const vramCard = document.getElementById("vram-card");
+const netCard = document.getElementById("net-card");
 const igpuHybridSub = document.getElementById("igpu-hybrid-sub");
 const igpuVideoSub = document.getElementById("igpu-video-sub");
 

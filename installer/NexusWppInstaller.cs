@@ -730,33 +730,7 @@ namespace NexusWppInstaller
 
                 using (ZipArchive archive = new ZipArchive(payload, ZipArchiveMode.Read))
                 {
-                    for (int i = 0; i < archive.Entries.Count; i++)
-                    {
-                        ZipArchiveEntry entry = archive.Entries[i];
-                        string targetPath = Path.GetFullPath(Path.Combine(InstallDir, entry.FullName));
-                        string? targetDir = Path.GetDirectoryName(targetPath);
-                        // Same rule as IsInside, written here so that CodeQL recognizes the check of the entry's path.
-                        if (!targetPath.StartsWith(Path.GetFullPath(InstallDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || targetDir == null)
-                        {
-                            throw new InvalidOperationException(T("Unsafe archive entry: ", "Entrée d'archive dangereuse : ") + entry.FullName);
-                        }
-
-                        if (string.IsNullOrEmpty(entry.Name))
-                        {
-                            CreateSecureDirectory(targetPath);
-                            continue;
-                        }
-
-                        CreateSecureDirectory(targetDir);
-                        // A new file rather than the old one rewritten: an existing hard link would lead the write elsewhere.
-                        File.Delete(targetPath);
-                        using (Stream input = entry.Open())
-                        using (FileStream output = new FileStream(targetPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                        {
-                            input.CopyTo(output);
-                        }
-                        SecureItem(targetPath, false);
-                    }
+                    ReplaceFiles(archive, InstallDir);
                 }
             }
         }

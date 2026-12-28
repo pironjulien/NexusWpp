@@ -25,6 +25,10 @@ internal static class MouseHookRegression
     static extern IntPtr CreateWindowEx(int exStyle, string className, string name, int style, int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
     [DllImport("user32.dll")]
     static extern bool DestroyWindow(IntPtr window);
+    [DllImport("user32.dll", EntryPoint = "RegisterClassW", CharSet = CharSet.Unicode)]
+    static extern ushort RegisterClass(ref WindowClass windowClass);
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct WindowClass { public uint Style; public IntPtr Procedure; public int ClassExtra, WindowExtra; public IntPtr Instance, Icon, Cursor, Background; public string? Menu; public string Name; }
     [DllImport("user32.dll")]
     static extern IntPtr GetThreadDpiAwarenessContext();
     [DllImport("user32.dll")]
@@ -132,9 +136,23 @@ internal static class MouseHookRegression
                 Check(Invoke<bool>("ShouldForwardHit", render, hostWindow.Handle, render), "render window is forwarded");
                 Check(Invoke<bool>("ShouldForwardHit", hostChild.Handle, hostWindow.Handle, IntPtr.Zero), "child of the wallpaper host is forwarded");
                 InitCommonControls();
-                IntPtr desktopIcons = CreateWindowEx(0, "SysListView32", "", 0, 0, 0, 10, 10, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-                try { Check(desktopIcons != IntPtr.Zero && Invoke<bool>("ShouldForwardHit", desktopIcons, hostWindow.Handle, render), "desktop icon list (SysListView32) is forwarded"); }
-                finally { DestroyWindow(desktopIcons); }
+                // Hidden stand-in for the desktop layer: this process's own class with Explorer's name.
+                var layer = new WindowClass { Name = "WorkerW", Procedure = NativeLibrary.GetExport(NativeLibrary.Load("user32.dll"), "DefWindowProcW") };
+                Check(RegisterClass(ref layer) != 0, "desktop layer class registered");
+                IntPtr desktop = CreateWindowEx(0, "WorkerW", "", 0, 0, 0, 10, 10, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                try
+                {
+                    // Children: destroyed with their parent.
+                    const int WS_CHILD = 0x40000000;
+                    IntPtr desktopIcons = CreateWindowEx(0, "SysListView32", "", WS_CHILD, 0, 0, 10, 10, desktop, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                    IntPtr applicationList = CreateWindowEx(0, "SysListView32", "", WS_CHILD, 0, 0, 10, 10, ownWindow.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                    IntPtr applicationLayer = CreateWindowEx(0, "WorkerW", "", WS_CHILD, 0, 0, 10, 10, ownWindow.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                    Check(Invoke<bool>("ShouldForwardHit", desktop, hostWindow.Handle, render), "desktop layer (WorkerW) is forwarded");
+                    Check(desktopIcons != IntPtr.Zero && Invoke<bool>("ShouldForwardHit", desktopIcons, hostWindow.Handle, render), "desktop icon list (SysListView32) is forwarded");
+                    Check(applicationList != IntPtr.Zero && !Invoke<bool>("ShouldForwardHit", applicationList, hostWindow.Handle, render), "the list of an application above the panel keeps its click");
+                    Check(applicationLayer != IntPtr.Zero && !Invoke<bool>("ShouldForwardHit", applicationLayer, hostWindow.Handle, render), "a WorkerW inside an application keeps its click");
+                }
+                finally { DestroyWindow(desktop); }
             }
 
             // Button pairing: an up follows its down, whatever the panel bounds say.
