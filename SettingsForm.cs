@@ -325,25 +325,30 @@ namespace DesktopHtmlHost
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 fileName = dialog.FileName;
             }
+            await ApplyImage(() => UserSettings.ImportLogo(fileName));
+        }
 
+        internal async System.Threading.Tasks.Task ApplyImage(Action import)
+        {
             // Decoding a large photo takes a moment: keep the window responsive meanwhile.
             chooseButton.Enabled = false;
             resetButton.Enabled = false;
             SetStatus(L("Import de l'image…", "Importing the image…"), Muted);
             Exception? failure = null;
-            try { await System.Threading.Tasks.Task.Run(() => UserSettings.ImportLogo(fileName)); }
+            try { await System.Threading.Tasks.Task.Run(import); }
             catch (Exception ex) { failure = ex; }
+            // The window may have been closed meanwhile: the wallpaper still takes the new logo.
+            if (failure == null) logoChanged();
+            else Program.LogDebug("Custom logo import failed: " + failure.Message);
             if (IsDisposed) return;
             chooseButton.Enabled = true;
             if (failure == null)
             {
                 SetStatus(L("Logo appliqué au fond d'écran.", "Logo applied to the wallpaper."), Accent);
                 RefreshPreview();
-                logoChanged();
             }
             else
             {
-                Program.LogDebug("Custom logo import failed: " + failure.Message);
                 RefreshPreview();
                 SetStatus(L("Cette image n'a pas pu être utilisée. Choisissez un PNG, JPEG ou BMP de moins de 25 Mo et 40 mégapixels.",
                             "This image could not be used. Choose a PNG, JPEG or BMP under 25 MB and 40 megapixels."), Danger);

@@ -56,6 +56,26 @@ refused(wait({ 'security.yml': [[]] }, 0, 5), /never ran on this commit/, /::err
 refused(wait({ 'ci.yml': [[run('queued')]] }, 5, 0), /did not finish in time/, /::error::ci\.yml: queued/);
 refused(wait({ 'ci.yml': ['gh: Not Found (HTTP 404)'] }, 5, 5), /::error::ci\.yml: .*HTTP 404/);
 
+// Before the push: only "release not found" says the version is free, never an outage of GitHub.
+function ready(code, answer) {
+    const command = `
+        function gh { $global:LASTEXITCODE = ${code}; '${answer}' }
+        function git { }
+        try { & $env:SCRIPT_UNDER_TEST } catch { $_.Exception.Message; exit 1 }
+        exit 0`;
+    const result = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', command], {
+        encoding: 'utf8', timeout: 60000, windowsHide: true,
+        env: { ...process.env, SCRIPT_UNDER_TEST: path.join(root, 'scripts', 'tag_release.ps1') }
+    });
+    assert.ifError(result.error);
+    return { code: result.status, text: result.stdout + result.stderr };
+}
+result = ready(1, 'release not found');
+assert.equal(result.code, 0, result.text);
+assert.match(result.text, /is ready: push main/);
+refused(ready(1, 'proxyconnect tcp: connection refused'), /could not be asked.*proxyconnect/);
+refused(ready(0, '{"tagName":"v"}'), /already exists/);
+
 // The workflows awaited exist and run on every push to main; publish needs the job, which can only read.
 const awaited = read('scripts', 'wait_commit_checks.ps1').match(/\$Workflows = @\(([^)]*)\)/)[1].match(/[\w-]+\.yml/g);
 assert.deepEqual(awaited, ['ci.yml', 'codeql.yml', 'security.yml']);

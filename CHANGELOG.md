@@ -17,7 +17,14 @@ ones, from before version numbers, carry their date only. Versions without a Git
   longer missing from the total.
 - Desktop version: an update that stops while copying its files (disk full) leaves the installed version whole instead of a mix of
   both.
-- Development scripts: the benchmark counts only the errors of its own run, and the graphics profile compares with the page as it is.
+- Closing the settings while an image is being imported no longer leaves the old logo on the wallpaper until the next start.
+- Disk card: a disk whose volume cannot be read (locked by BitLocker, for example) shows "—" instead of 0 % used.
+- GPU, integrated GPU and NPU load: many small users of the chip add up exactly. Each was rounded first, so ten of them at 0.4 %
+  counted for nothing.
+- The integrated graphics of Ryzen processors named "RX Vega 11 Graphics" keep their integrated GPU card when the BIOS reserves 1 GB
+  or more for them, instead of being shown as a graphics card.
+- Development scripts: the benchmark counts only the errors of its own run, the graphics profile compares with the page as it is, and
+  the check before a release no longer says "ready" when GitHub could not be reached.
 
 ## [1.1.15.0] - 2026-12-28
 

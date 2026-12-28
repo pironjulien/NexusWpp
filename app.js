@@ -56,64 +56,10 @@ function dimGauges() {
     setCircularProgress(ssdRing, 0);
     setCircularProgress(netRing, 0);
     
-    if (cpuGaugeContainer) cpuGaugeContainer.setAttribute("aria-valuenow", 0);
-    if (vramGaugeContainer) vramGaugeContainer.setAttribute("aria-valuenow", 0);
-    if (npuGaugeContainer) npuGaugeContainer.setAttribute("aria-valuenow", 0);
-    if (gpuGaugeContainer) gpuGaugeContainer.setAttribute("aria-valuenow", 0);
-    if (ramGaugeContainer) ramGaugeContainer.setAttribute("aria-valuenow", 0);
-    if (ssdGaugeContainer) ssdGaugeContainer.setAttribute("aria-valuenow", 0);
-    if (netGaugeContainer) netGaugeContainer.setAttribute("aria-valuenow", 0);
-    
-    cpuVal.innerHTML = `0<span>%</span>`;
-    vramVal.innerHTML = `0<span>%</span>`;
-    npuVal.innerHTML = `0<span>%</span>`;
-    gpuVal.innerHTML = `0<span>%</span>`;
-    ramVal.innerHTML = `0<span>%</span>`;
-    ssdVal.innerHTML = `0<span>%</span>`;
-    netVal.innerHTML = `0<span>${KB}/s</span>`;
-    
-
-    
-    cpuTempSub.textContent = `-- °C`;
-    if (cpuFreqSub) cpuFreqSub.textContent = `0.00 GHz`;
-    if (cpuProcThreadsSub) cpuProcThreadsSub.textContent = `0 / 0`;
-    if (cpuTopProcSub) {
-        cpuTopProcSub.textContent = `--`;
-    }
     setBarFill(igpuVramBar, 0);
     setBarFill(gpuVramBar, 0);
-    
-    gpuTempSub.textContent = `-- °C`;
-    if (gpuVramSub) gpuVramSub.textContent = `-- ${GB}`;
-    gpuCoreSub.textContent = `—`;
-    if (gpuTopProcSub) gpuTopProcSub.textContent = `--`;
-
-    vramUsedSub.textContent = `0.0 ${GB}`;
-    if (igpuTopProcSub) igpuTopProcSub.textContent = `--`;
-    if (igpuHybridSub) igpuHybridSub.textContent = `—`;
-    if (igpuVideoSub) igpuVideoSub.textContent = `—`;
-    if (npuUsedSub) npuUsedSub.textContent = `0.0 ${GB}`;
-    if (npuTopProcSub) npuTopProcSub.textContent = `--`;
-    if (npuFreeSub) npuFreeSub.textContent = `0.0 ${GB}`;
-    if (npuTotalSub) npuTotalSub.textContent = `0 ${GB}`;
     setBarFill(npuUtilBar, 0);
 
-    ramUsedSub.textContent = `—`;
-    if (ramCompressedSub) ramCompressedSub.textContent = `—`;
-    if (ramTopProcSub) ramTopProcSub.textContent = `--`;
-    
-    ssdFreeSub.textContent = `0 ${GB}`;
-    if (ssdReadSub && ssdWriteSub) {
-        ssdReadSub.textContent = `0.0 ${MB}/s`;
-        ssdWriteSub.textContent = `0.0 ${MB}/s`;
-    }
-    if (ssdResponseSub) ssdResponseSub.textContent = `0.0 ms`;
-    
-    netWifiSub.textContent = `0.0 ${KB}/s`;
-    netLanSub.textContent = `0.0 ${KB}/s`;
-    if (netTypeSub) netTypeSub.textContent = `--`;
-    if (netPingSub) netPingSub.textContent = `0 ms`;
-    
     if (clockMb) {
         clockMb.textContent = "--";
     }

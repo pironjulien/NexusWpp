@@ -420,8 +420,7 @@ static class HostRegression
             "disk activity is 100 - % Idle Time, without a throughput estimate");
         Check(TelemetryCollector.AdapterMemoryBytes(new WindowsGpuSample { SharedBytes = 3 << 20, DedicatedBytes = 1 << 20 }) == 4 << 20 &&
               TelemetryCollector.AdapterMemoryBytes(new WindowsGpuSample()) == -1, "iGPU memory counts dedicated and shared usage, like its budget");
-        Check(TelemetryCollector.WmiDate("20260903000000.000000-000") == "03/09/2026" && TelemetryCollector.WmiDate("2026") == "" && TelemetryCollector.WmiDate(null) == "",
-            "driver dates parsed from CIM datetimes");
+        Check(new TelemetryCollector.DiskReading().StoragePercent == -1, "used space of a disk without a readable volume is unavailable, not 0 %");
         // A decimal-comma Windows format must not reach the page, which formats for its own language.
         var culture = System.Globalization.CultureInfo.CurrentCulture;
         System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("fr-FR");

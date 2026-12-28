@@ -26,8 +26,10 @@ if ($Download) {
     return
 }
 
-& gh release view $tag --repo $repository --json tagName 2>$null | Out-Null
+$answer = & gh release view $tag --repo $repository --json tagName 2>&1 | Out-String
 if ($LASTEXITCODE -eq 0) { throw "Release $tag already exists: raise VERSION first." }
+# gh exits with the same code for an outage: only this answer says the version is free.
+if ($answer -notmatch 'release not found') { throw "GitHub could not be asked about ${tag}: $($answer.Trim())" }
 $dirty = & git -C $project status --porcelain --untracked-files=no
 if ($dirty) { throw "Uncommitted changes: commit them before releasing $tag." }
 $section = '^## \[' + [regex]::Escape($version) + '\] - \d{4}-\d{2}-\d{2}$'

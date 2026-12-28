@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using DesktopHtmlHost;
 
 namespace NexusWpp.Tests;
@@ -101,6 +102,15 @@ public sealed class FeatureRegressionTests
         Assert.Equal(77,WindowsGpuTelemetry.BusiestGraphicsEngine([new GpuEngineReading{Name="pid_1_luid_A_phys_0_eng_3_engtype_Video Codec 0",Utilization=77}],"luid_A"));
         Assert.Equal(77,WindowsGpuTelemetry.VideoEngine([new GpuEngineReading{Name="pid_1_luid_A_phys_0_eng_3_engtype_Video Codec 0",Utilization=77}],"luid_A","VideoEncode"));
         Assert.Equal(-1,WindowsGpuTelemetry.BusiestGraphicsEngine(engines,""));
+        // Ten small clients (browsers, WebView2, dwm) add up; each one rounded first gave 0 %, or 10 % at 0.6 % each.
+        var small=Enumerable.Range(1,10).Select(p=>new GpuEngineReading{Name="pid_"+p+"_luid_A_phys_0_eng_0_engtype_3D",Utilization=0.49}).ToList();
+        Assert.Equal(5,WindowsGpuTelemetry.BusiestGraphicsEngine(small,"luid_A"));
+        WindowsGpuTelemetry.TopProcess(small,"luid_A",GraphicsKinds,out topPid,out topPct);
+        Assert.True(topPid==-1 && topPct==0,"no top GPU process under 1 %");
+        small.Add(new GpuEngineReading{Name="pid_50_luid_A_phys_0_eng_1_engtype_3D",Utilization=2.1});
+        small.Add(new GpuEngineReading{Name="pid_51_luid_A_phys_0_eng_1_engtype_3D",Utilization=2.4});
+        WindowsGpuTelemetry.TopProcess(small,"luid_A",GraphicsKinds,out topPid,out topPct);
+        Assert.True(topPid==51 && topPct==2,"top GPU process is ranked before rounding");
     }
 
     static System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string,double>> Memory(params (string Name,long Mb)[] rows)=>
@@ -246,6 +256,8 @@ public sealed class FeatureRegressionTests
         Assert.True(GpuClassifier.ClassifyGpu("NVIDIA GeForce RTX 4070 Laptop GPU",8334082048)=="dgpu","NVIDIA laptop GPU is discrete");
         Assert.True(GpuClassifier.ClassifyGpu("AMD Radeon(TM) Graphics",2L<<30)=="igpu","AMD APU with a 2 GiB UMA carve-out stays integrated");
         Assert.True(GpuClassifier.ClassifyGpu("AMD Radeon(TM) 780M Graphics",512L<<20)=="igpu","Radeon 780M APU is integrated");
+        Assert.True(GpuClassifier.ClassifyGpu("AMD Radeon(TM) RX Vega 11 Graphics",2L<<30)=="igpu" && GpuClassifier.ClassifyGpu("AMD Radeon(TM) RX Vega 11 Graphics",0)=="igpu","RX Vega 11 of a Ryzen APU is integrated whatever its carve-out");
+        Assert.True(GpuClassifier.ClassifyGpu("Radeon RX Vega M GH Graphics",4L<<30)=="dgpu" && GpuClassifier.ClassifyGpu("Radeon RX Vega 64",8L<<30)=="dgpu","discrete RX Vega boards stay discrete");
         Assert.True(GpuClassifier.ClassifyGpu("AMD Radeon RX 7800 XT",16L<<30)=="dgpu","Radeon RX board is discrete");
         Assert.True(GpuClassifier.ClassifyGpu("Qualcomm(R) Adreno(TM) X1-85 GPU",0)=="igpu","Snapdragon Adreno is integrated");
         Assert.True(GpuClassifier.ClassifyGpu("Microsoft Basic Render Driver",0)=="" && GpuClassifier.ClassifyGpu("",0)=="","software adapters are ignored");

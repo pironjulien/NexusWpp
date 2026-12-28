@@ -7,7 +7,8 @@ using System.Text.RegularExpressions;
 
 namespace DesktopHtmlHost
 {
-    internal sealed class GpuEngineReading { internal string Name = ""; internal int Utilization; }
+    // One process on one engine: rounded only once summed, many small clients would count for nothing.
+    internal sealed class GpuEngineReading { internal string Name = ""; internal double Utilization; }
     internal sealed class WindowsGpuSample
     {
         internal int Utilization=-1, Decode=-1, Encode=-1;
@@ -18,21 +19,21 @@ namespace DesktopHtmlHost
     {
         internal static int BusiestEngine(IEnumerable<GpuEngineReading> rows,string luid,string kind) {
             if(string.IsNullOrEmpty(luid))return -1;
-            var totals=new Dictionary<string,long>();
+            var totals=new Dictionary<string,double>();
             foreach(var row in rows) {
                 int adapter=row.Name.IndexOf(luid,StringComparison.OrdinalIgnoreCase);
                 if(adapter<0 || row.Name.IndexOf("engtype_"+kind,StringComparison.OrdinalIgnoreCase)<0)continue;
                 string engine=row.Name.Substring(adapter);
-                long old;totals.TryGetValue(engine,out old);totals[engine]=old+Math.Max(0,row.Utilization);
+                double old;totals.TryGetValue(engine,out old);totals[engine]=old+Math.Max(0,row.Utilization);
             }
-            return totals.Count==0?0:(int)Math.Min(100,totals.Values.Max());
+            return totals.Count==0?0:(int)Math.Round(Math.Min(100,totals.Values.Max()));
         }
         // Busiest process on an adapter: per process, its busiest engine of the given kinds
         // (instances are "pid_<pid>_luid_..._engtype_<kind>"). pid -1 when nothing runs.
         internal static void TopProcess(IEnumerable<GpuEngineReading> rows,string luid,string[] kinds,out int pid,out int pct) {
             pid=-1;pct=0;
             if(string.IsNullOrEmpty(luid))return;
-            var perEngine=new Dictionary<string,long>();
+            var perEngine=new Dictionary<string,double>();
             foreach(var row in rows) {
                 if(row.Name==null||row.Name.IndexOf(luid,StringComparison.OrdinalIgnoreCase)<0)continue;
                 bool kindMatch=false;
@@ -42,13 +43,14 @@ namespace DesktopHtmlHost
                 int p;
                 if(end<0||!int.TryParse(row.Name.AsSpan(4,end-4),out p))continue;
                 string key=p+"|"+row.Name.Substring(row.Name.IndexOf(luid,StringComparison.OrdinalIgnoreCase));
-                long old;perEngine.TryGetValue(key,out old);perEngine[key]=old+Math.Max(0,row.Utilization);
+                double old;perEngine.TryGetValue(key,out old);perEngine[key]=old+Math.Max(0,row.Utilization);
             }
+            double busiest=0;
             foreach(var entry in perEngine) {
                 int p=int.Parse(entry.Key.AsSpan(0,entry.Key.IndexOf('|')),CultureInfo.InvariantCulture);
-                int value=(int)Math.Min(100,entry.Value);
-                if(value>pct){pct=value;pid=p;}
+                if(entry.Value>busiest){busiest=entry.Value;pid=p;}
             }
+            pct=(int)Math.Round(Math.Min(100,busiest));
             if(pct<1){pid=-1;pct=0;}
         }
 
@@ -80,7 +82,7 @@ namespace DesktopHtmlHost
             var engines=perf.Instances(EngineUtilization);
             if(engines!=null) {
                 var rows=new List<GpuEngineReading>(engines.Count);
-                foreach(var engine in engines) rows.Add(new GpuEngineReading {Name=engine.Key,Utilization=(int)Math.Round(Math.Max(0,engine.Value))});
+                foreach(var engine in engines) rows.Add(new GpuEngineReading {Name=engine.Key,Utilization=engine.Value});
                 for(int i=0;i<3;i++) {result[i].Utilization=i==2?BusiestNpuEngine(rows,luids[i]):BusiestGraphicsEngine(rows,luids[i]);result[i].Decode=VideoEngine(rows,luids[i],"VideoDecode");result[i].Encode=VideoEngine(rows,luids[i],"VideoEncode");}
                 // Copy engines are left out: every desktop app (and dwm) uses them at a trickle.
                 TopProcess(rows,luids[0],GraphicsKinds,out result[0].TopPid,out result[0].TopPct);
@@ -132,11 +134,13 @@ namespace DesktopHtmlHost
         }
 
         // "AMD Radeon(TM) Graphics", "AMD Radeon(TM) 780M Graphics", "Radeon Vega 8 Graphics";
-        // discrete boards carry a model number such as "AMD Radeon RX 7800 XT".
+        // discrete boards carry a model number such as "AMD Radeon RX 7800 XT". Ryzen 2000/3000 APUs are named
+        // "AMD Radeon(TM) RX Vega 11 Graphics": their core count sets them apart from the discrete "RX Vega M GH Graphics".
         internal static bool IsIntegratedAmdName(string lowerName)
         {
             return (lowerName.Contains("radeon") || lowerName.Contains("amd")) &&
-                   lowerName.EndsWith("graphics", StringComparison.Ordinal) && !lowerName.Contains(" rx") && !lowerName.Contains(" pro ");
+                   lowerName.EndsWith("graphics", StringComparison.Ordinal) && !lowerName.Contains(" pro ") &&
+                   (!lowerName.Contains(" rx") || Regex.IsMatch(lowerName, @"\bvega \d{1,2} graphics$"));
         }
 
         // The discrete adapter with the most memory, and the first integrated adapter.

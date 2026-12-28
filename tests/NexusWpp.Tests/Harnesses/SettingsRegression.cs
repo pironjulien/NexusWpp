@@ -163,6 +163,20 @@ static class SettingsRegression
             form.Close();
         }
 
+        // Closed during the import of a large photo: the wallpaper still gets the logo (it kept the old one until restarted).
+        foreach (bool fails in new[] { false, true })
+        {
+            int sent = 0;
+            using var closed = new System.Threading.ManualResetEventSlim();
+            var form = new SettingsForm(Path.Combine(project, "julienpiron.png"), () => sent++, () => { }) { ShowInactive = true };
+            var import = form.ApplyImage(() => { closed.Wait(10000); if (fails) throw new InvalidDataException("refused image"); });
+            form.Dispose();
+            closed.Set();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (!import.IsCompleted && clock.ElapsedMilliseconds < 10000) { Application.DoEvents(); System.Threading.Thread.Sleep(5); }
+            Check(import.IsCompletedSuccessfully && sent == (fails ? 0 : 1), fails ? "a failed import sends no logo" : "a logo imported while the window closes reaches the wallpaper");
+        }
+
         // The window speaks the thread's language each time it is built: the Store screenshots build it in French, then
         // in English, in one process (the English capture of 1.0.67.0 showed the French window).
         var savedCulture = System.Threading.Thread.CurrentThread.CurrentUICulture;

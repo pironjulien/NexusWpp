@@ -29,10 +29,6 @@ namespace DesktopHtmlHost
         public string RamType = "";
         public int RamModules;
         public string IgpuInfo = "";
-        public string IgpuDriver = "";
-        public string IgpuDriverDate = "";
-        public string DgpuDriver = "";
-        public string DgpuDriverDate = "";
         public string GpuName = "";
         public string NpuName = "";
         public bool NpuDetected;
@@ -104,9 +100,6 @@ namespace DesktopHtmlHost
 
         // Slow perf counters cached separately so the UI can receive 2Hz payloads
         // without running every WMI query twice per second.
-        private long cachedRamCachedBytes;
-        private long cachedRamPoolPagedBytes;
-        private long cachedRamPoolNonPagedBytes;
         private DateTime lastGpuPerfTime = DateTime.MinValue;
         private int cachedIgpuUtil;
         private long cachedIgpuMemBytes;
@@ -181,19 +174,11 @@ namespace DesktopHtmlHost
             });
         }
         private string pdhProcessCpu = ProcessRanking.CpuV2, pdhProcessPrivateBytes = ProcessRanking.RamV2;
-        // Task Manager "Cached": the three standby lists plus the modified page list.
-        private const string PdhModifiedPages = @"\Memory\Modified Page List Bytes";
-
         // Task Manager CPU utilization: work done relative to the base frequency (above 100 % in turbo, capped).
         private const string PdhCpuUtility = @"\Processor Information(_Total)\% Processor Utility";
         // Busy time of each logical processor. Not "% Processor Utility": scaled by the turbo clock,
         // it reads 100 % for a core that is only 65 % busy at 5.2 GHz on a 3.4 GHz base.
         private const string PdhCoreBusyTime = @"\Processor Information(*)\% Processor Time";
-        private const string PdhStandbyNormal = @"\Memory\Standby Cache Normal Priority Bytes";
-        private const string PdhStandbyReserve = @"\Memory\Standby Cache Reserve Bytes";
-        private const string PdhStandbyCore = @"\Memory\Standby Cache Core Bytes";
-        private const string PdhPoolPaged = @"\Memory\Pool Paged Bytes";
-        private const string PdhPoolNonPaged = @"\Memory\Pool Nonpaged Bytes";
         private const string PdhThreads = @"\System\Threads";
         private const string PdhProcesses = @"\System\Processes";
         private const string PdhCpuPerformance = @"\Processor Information(_Total)\% Processor Performance";
@@ -205,8 +190,7 @@ namespace DesktopHtmlHost
         private void OpenPerformanceCounters()
         {
             perf = new PdhQuery();
-            foreach (string path in new[] { PdhModifiedPages, PdhStandbyNormal, PdhStandbyReserve, PdhStandbyCore, PdhPoolPaged,
-                PdhPoolNonPaged, PdhThreads, PdhProcesses, PdhCpuPerformance, PdhCpuFrequency, PdhCpuUtility })
+            foreach (string path in new[] { PdhThreads, PdhProcesses, PdhCpuPerformance, PdhCpuFrequency, PdhCpuUtility })
             {
                 perf.Add(path);
             }
@@ -263,7 +247,7 @@ namespace DesktopHtmlHost
         {
             internal string Name = "", Letters = "";
             internal bool Rotational;
-            internal int Number = -1, StoragePercent, Temperature = -1;
+            internal int Number = -1, StoragePercent = -1, Temperature = -1;
             internal long ActiveTime = -1;
             internal double FreeGb, TotalGb, ReadMb = -1, WriteMb = -1, ResponseMs = -1;
         }
@@ -305,7 +289,7 @@ namespace DesktopHtmlHost
                 }
                 reading.TotalGb = total / (1024.0 * 1024.0 * 1024.0);
                 reading.FreeGb = free / (1024.0 * 1024.0 * 1024.0);
-                reading.StoragePercent = total > 0 ? (int)Math.Round((1.0 - (double)free / total) * 100) : 0;
+                if (total > 0) reading.StoragePercent = (int)Math.Round((1.0 - (double)free / total) * 100); // a locked volume has no size
                 if (read.TryGetValue(disk.Number, out double r) && write.TryGetValue(disk.Number, out double w))
                 {
                     reading.ReadMb = Math.Max(0, r) / (1024.0 * 1024.0);
@@ -410,13 +394,13 @@ namespace DesktopHtmlHost
                 // Unplugged (external GPU) or disabled (laptop on integrated graphics only): its card goes away.
                 if (igpuMissedChecks >= MissedChecksBeforeRemoval)
                 {
-                    igpuLuid = IgpuInfo = IgpuDriver = IgpuDriverDate = "";
+                    igpuLuid = IgpuInfo = "";
                     igpuLuidValue = igpuMemoryBudgetBytes = igpuDedicatedTotalBytes = igpuSharedTotalBytes = 0;
                     igpuMissedChecks = 0;
                 }
                 if (dgpuMissedChecks >= MissedChecksBeforeRemoval)
                 {
-                    dgpuLuid = GpuName = DgpuDriver = DgpuDriverDate = dgpuInstanceId = "";
+                    dgpuLuid = GpuName = dgpuInstanceId = "";
                     dgpuLuidValue = dgpuVramTotalBytes = 0;
                     dgpuMissedChecks = 0;
                 }
@@ -564,21 +548,19 @@ namespace DesktopHtmlHost
             }
         }
 
-        // Driver version, date and device instance of the iGPU and discrete GPU. Called at start and again when
+        // Name of the iGPU and discrete GPU, and device instance of the latter. Called at start and again when
         // the adapter discovery finds a new or changed adapter (late registration, driver update).
         private void ReadVideoControllers()
         {
             bool registryClassified = !string.IsNullOrEmpty(GpuName) || !string.IsNullOrEmpty(IgpuInfo);
-            using (var searcher = new ManagementObjectSearcher("SELECT Name, DriverVersion, DriverDate, PNPDeviceID FROM Win32_VideoController"))
+            using (var searcher = new ManagementObjectSearcher("SELECT Name, PNPDeviceID FROM Win32_VideoController"))
             {
                 foreach (ManagementObject obj in searcher.Get())
                 {
                     string name = Convert.ToString(obj["Name"], CultureInfo.InvariantCulture) ?? "";
-                    string driverVer = Convert.ToString(obj["DriverVersion"], CultureInfo.InvariantCulture) ?? "";
-                    string driverDate = WmiDate(obj["DriverDate"]);
                     string instanceId = Convert.ToString(obj["PNPDeviceID"], CultureInfo.InvariantCulture) ?? "";
 
-                    // Driver details attach to the adapters classified from the registry;
+                    // The device instance attaches to the adapters classified from the registry;
                     // without the registry, the same classifier works from the name alone.
                     string kind = registryClassified
                         ? (name.Equals(GpuName, StringComparison.OrdinalIgnoreCase) ? "dgpu" : name.Equals(IgpuInfo, StringComparison.OrdinalIgnoreCase) ? "igpu" : "")
@@ -586,26 +568,14 @@ namespace DesktopHtmlHost
                     if (kind == "dgpu" && (registryClassified || string.IsNullOrEmpty(GpuName)))
                     {
                         GpuName = name;
-                        DgpuDriver = driverVer;
-                        DgpuDriverDate = driverDate;
                         dgpuInstanceId = instanceId;
                     }
                     else if (kind == "igpu" && (registryClassified || string.IsNullOrEmpty(IgpuInfo)))
                     {
                         IgpuInfo = name;
-                        IgpuDriver = driverVer;
-                        IgpuDriverDate = driverDate;
                     }
                 }
             }
-        }
-
-        // CIM datetime "20260903000000.000000-000" -> "03/09/2026"; empty when absent or malformed.
-        internal static string WmiDate(object? value)
-        {
-            string raw = Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
-            return raw.Length >= 8 && DateTime.TryParseExact(raw.Substring(0, 8), "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date)
-                ? date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) : "";
         }
 
         private static string MemoryTypeFromSmbios(int smbiosType)
@@ -1174,25 +1144,16 @@ namespace DesktopHtmlHost
             int ramLoad = 0;
             ulong ramTotalPhys = 0;
             ulong ramFreePhys = 0;
-            ulong ramTotalPage = 0;
-            ulong ramAvailPage = 0;
             MEMORYSTATUSEX memStatus = new MEMORYSTATUSEX();
             if (Win32.GlobalMemoryStatusEx(ref memStatus))
             {
                 ramLoad = (int)memStatus.dwMemoryLoad;
                 ramTotalPhys = memStatus.ullTotalPhys;
                 ramFreePhys = memStatus.ullAvailPhys;
-                ramTotalPage = memStatus.ullTotalPageFile;
-                ramAvailPage = memStatus.ullAvailPageFile;
             }
 
 
-            // One PDH sample feeds memory, system, CPU clock, disk, network and GPU/NPU readings.
-            long commitUsedBytes = (long)(ramTotalPage - ramAvailPage);
-            long commitLimitBytes = (long)ramTotalPage;
-            long ramCachedBytes = cachedRamCachedBytes;
-            long ramPoolPagedBytes = cachedRamPoolPagedBytes;
-            long ramPoolNonPagedBytes = cachedRamPoolNonPagedBytes;
+            // One PDH sample feeds system, CPU clock, disk, network and GPU/NPU readings.
             bool perfSampled = perf != null && perf.Collect();
             int cpuPerformanceLoad = -1, cpuEfficiencyLoad = -1;
 
@@ -1204,16 +1165,6 @@ namespace DesktopHtmlHost
                 if (utility.HasValue) cpuLoad = (int)Math.Round(Math.Max(0, Math.Min(100, utility.Value)));
                 var coreRows = coreBusyTimeAvailable ? perf.Instances(PdhCoreBusyTime) : null;
                 CpuTopology.Loads(cpuEfficiencyClasses, coreRows, out cpuPerformanceLoad, out cpuEfficiencyLoad);
-
-                double? modified = perf.Value(PdhModifiedPages);
-                if (modified.HasValue)
-                {
-                    ramCachedBytes = (long)(modified.Value + (perf.Value(PdhStandbyNormal) ?? 0) + (perf.Value(PdhStandbyReserve) ?? 0) + (perf.Value(PdhStandbyCore) ?? 0));
-                    cachedRamCachedBytes = ramCachedBytes;
-                }
-                double? poolPaged = perf.Value(PdhPoolPaged), poolNonPaged = perf.Value(PdhPoolNonPaged);
-                if (poolPaged.HasValue) cachedRamPoolPagedBytes = ramPoolPagedBytes = (long)poolPaged.Value;
-                if (poolNonPaged.HasValue) cachedRamPoolNonPagedBytes = ramPoolNonPagedBytes = (long)poolNonPaged.Value;
             }
 
             // -1 when the counters cannot be read: the page shows its unavailable state.
@@ -1482,8 +1433,6 @@ namespace DesktopHtmlHost
                 json.WriteNumber("sharedUsedMb", windowsGpuFresh && cachedIgpuSharedBytes >= 0 ? cachedIgpuSharedBytes / (1024 * 1024) : -1);
                 json.WriteNumber("sharedTotalMb", igpuSharedTotalBytes / (1024 * 1024));
                 json.WriteString("name", IgpuInfo ?? "");
-                json.WriteString("driver", IgpuDriver ?? "");
-                json.WriteString("driverDate", IgpuDriverDate ?? "");
                 WriteTopProcess(json, igpuDetected, windowsGpuFresh, cachedIgpuTopPid, cachedIgpuTopPct);
                 if (igpuAdapterFlags >= 0) json.WriteBoolean("hybrid", GpuAdapterState.IsHybridIntegrated(igpuAdapterFlags)); else json.WriteNull("hybrid");
                 json.WriteNumber("encodeUtil", igpuEncodeUtil);
@@ -1514,8 +1463,6 @@ namespace DesktopHtmlHost
                 json.WriteNumber("memoryClock", Finite(gpuMemClock));
                 json.WriteNumber("powerW", Finite(gpuPowerW));
                 json.WriteString("name", GpuName ?? "");
-                json.WriteString("driver", DgpuDriver ?? "");
-                json.WriteString("driverDate", DgpuDriverDate ?? "");
                 json.WriteNumber("fanRpm", gpuFanRpm);
                 WriteTopProcess(json, dgpuDetected, windowsGpuFresh, cachedDgpuTopPid, cachedDgpuTopPct);
                 json.WriteNumber("fanPct", nv != null && nv.FanPercent.HasValue ? Math.Round(nv.FanPercent.Value) : -1);
@@ -1528,12 +1475,7 @@ namespace DesktopHtmlHost
                 json.WriteNumber("usedMb", (ramTotalPhys - ramFreePhys) / 1048576.0); // unrounded: the RAM node follows its changes
                 json.WriteString("usedGb", ramTotalPhys > 0 ? Gigabytes((long)(ramTotalPhys - ramFreePhys)) : "");
                 json.WriteString("availableGb", ramTotalPhys > 0 ? Gigabytes((long)ramFreePhys) : "");
-                json.WriteString("commitUsedGb", Gigabytes(commitUsedBytes));
-                json.WriteString("commitLimitGb", Gigabytes(commitLimitBytes));
                 json.WriteNumber("compressedMb", Interlocked.Read(ref cachedCompressedMb));
-                json.WriteString("cachedGb", Gigabytes(ramCachedBytes));
-                json.WriteNumber("poolPagedMb", ramPoolPagedBytes / (1024 * 1024));
-                json.WriteNumber("poolNonPagedMb", ramPoolNonPagedBytes / (1024 * 1024));
                 json.WriteNumber("speedMts", RamSpeedMts);
                 json.WriteString("type", RamType ?? "");
                 json.WriteNumber("modules", RamModules);

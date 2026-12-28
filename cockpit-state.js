@@ -52,13 +52,9 @@ const ramCompressedSub = document.getElementById("ram-compressed-sub");
 const ramAverageSub = document.getElementById("ram-average-sub");
 const ramTopProcSub = document.getElementById("ram-top-proc-sub");
 
-const ssdVal = document.getElementById("ssd-val");
 const ssdRing = document.getElementById("ssd-ring");
 const ssdGaugeContainer = document.getElementById("ssd-gauge-container");
 const ssdFreeSub = document.getElementById("ssd-free-sub");
-const ssdReadSub = document.getElementById("ssd-read-sub");
-const ssdWriteSub = document.getElementById("ssd-write-sub");
-const ssdResponseSub = document.getElementById("ssd-response-sub");
 
 const netVal = document.getElementById("net-val");
 const netRing = document.getElementById("net-ring");

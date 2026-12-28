@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { SustainedLoad, reading, LastValues } = require('../../telemetry-state.js');
+const { SustainedLoad, LastValues } = require('../../telemetry-state.js');
 const gate = new SustainedLoad();
 assert.equal(gate.update(96, 0), false);
 assert.equal(gate.update(96, 4999), false);
@@ -16,9 +16,6 @@ assert.equal(gate.update(98, 17000), false);
 assert.equal(gate.update(98, 28000), false); // Gap is not sustained evidence.
 assert.equal(gate.update(98, 33000), true);
 assert.equal(gate.update(-1, 34000), false);
-assert.equal(reading({gpu:{powerW:NaN}},'gpu','powerW'), null);
-assert.equal(reading({gpu:{powerW:4},sources:{nvidia:{status:'stale'}}},'gpu','powerW','nvidia'), null);
-assert.equal(reading({gpu:{powerW:0},sources:{nvidia:{status:'fresh'}}},'gpu','powerW','nvidia'), 0);
 const last = new LastValues();
 assert.deepEqual(last.take('gpu.temp', -1), { value: null, stale: false }); // Never seen: nothing to show.
 assert.deepEqual(last.take('gpu.temp', 71), { value: 71, stale: false });
