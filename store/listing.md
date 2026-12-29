@@ -41,7 +41,7 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 - Cartes graphiques AMD et Intel : charge et mémoire, température et ventilateurs si le pilote les donne
 - Puce graphique intégrée : charge, rendu hybride, moteurs vidéo et mémoire
 - NPU : charge et mémoire
-- RAM (utilisée, compressée, appli en tête sur 10 minutes), une carte par disque interne avec lettre de lecteur (espace, lecture, écriture, latence, température) et réseau (débit, utilisation du lien, latence)
+- RAM (utilisée, compressée, appli en tête sur 10 minutes), une carte par disque interne avec lettre de lecteur (espace, débits, latence, température) et réseau (débit, utilisation du lien, latence)
 - Pause automatique quand vos fenêtres couvrent tous vos écrans, reprise instantanée
 - Animations sobres à 12 images/s ; les anneaux du logo s'immobilisent avec l'économiseur d'énergie
 - Changement du mode d'alimentation Windows d'un clic sur le fond d'écran
