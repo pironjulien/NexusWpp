@@ -7,6 +7,8 @@ ones, from before version numbers, carry their date only. Versions without a Git
 
 ## [Unreleased]
 
+## [1.1.16.0] - 2026-12-29
+
 ### Changed
 - CPU card of hybrid processors: the label reads "P / E BUSY" ("P / E OCCUPÉS" in French) instead of "P / E CORES". Both figures are
   the time the cores are busy, while the total follows Task Manager and counts the turbo clock: it can be higher than both.
@@ -1019,7 +1021,8 @@ Revue complète du code, corrections vérifiées :
 - Retrait de l'image de chargement generee et du script de generation associe.
 - Ajout des consignes projet dans `AGENTS.md`.
 
-[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.15.0...HEAD
+[Unreleased]: https://github.com/pironjulien/NexusWpp/compare/v1.1.16.0...HEAD
+[1.1.16.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.15.0...v1.1.16.0
 [1.1.15.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.14.0...v1.1.15.0
 [1.1.14.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.13.0...v1.1.14.0
 [1.1.13.0]: https://github.com/pironjulien/NexusWpp/compare/v1.1.12.0...v1.1.13.0

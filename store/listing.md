@@ -56,11 +56,14 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 
 fond d'écran animé, moniteur système, cockpit, CPU GPU, température, NPU, widget bureau
 
-### Nouveautés de cette version (1.1.15.0)
+### Nouveautés de cette version (1.1.16.0)
 
-- Corrigé : le démarrage prioritaire n'est dit désactivé qu'une fois sa tâche vraiment retirée par Windows.
-- Corrigé : quand Windows ne donne pas la liste des cartes réseau, le débit est inconnu au lieu de tomber à zéro.
-- Corrigé : avec deux cartes Wi-Fi connectées, le signal affiché est celui de la carte nommée à l'écran.
+- Corrigé : un clic dans une autre application placée au-dessus du panneau d'alimentation ne part plus vers le fond d'écran.
+- Corrigé : après une déconnexion du Bureau à distance, le fond d'écran reste en pause jusqu'au retour.
+- Corrigé : une mesure illisible est montrée comme telle (réseau, disque verrouillé), jamais comme un zéro ou un total partiel.
+- Corrigé : la charge du GPU, de l'iGPU et du NPU additionne exactement les petites activités.
+- Corrigé : le logo choisi s'affiche même si les réglages sont fermés pendant l'import.
+- Plus clair : le capteur ACPI s'appelle « Zone thermique », et les cœurs P / E indiquent leur temps d'occupation.
 
 ---
 
@@ -113,8 +116,11 @@ Privacy: everything is measured locally. No account, no ads. NexusWpp collects a
 
 live wallpaper, system monitor, hardware monitor, CPU GPU, temperature, NPU, desktop dashboard
 
-### What's new in this version (1.1.15.0)
+### What's new in this version (1.1.16.0)
 
-- Fixed: priority startup is said to be off only once Windows has really removed its task.
-- Fixed: when Windows does not give its list of network adapters, the rate is unknown instead of dropping to zero.
-- Fixed: with two Wi-Fi cards connected, the signal shown is the one of the card named on the screen.
+- Fixed: a click in another application placed over the power panel no longer goes to the wallpaper.
+- Fixed: after a Remote Desktop disconnection, the wallpaper stays paused until you are back.
+- Fixed: a reading that cannot be made is shown as such (network, locked disk), never as zero or a partial total.
+- Fixed: GPU, integrated GPU and NPU load add up small activities exactly.
+- Fixed: the logo you pick is shown even if the settings are closed during the import.
+- Clearer: the ACPI sensor is called "Thermal zone", and the P / E cores show the time they are busy.
