@@ -361,8 +361,8 @@ function updateDOM(stats) {
 
     // 2. CPU Sub-metrics, four on every card. Hybrid processors: average load of the performance
     // and of the efficiency cores (Windows CPU sets); others: cores / threads. Then the ACPI
-    // thermal zone beside it when Windows exposes one. That zone is the board's sensor, not the CPU
-    // die (fixed at 28 °C on some desktops), hence its label "CARTE MÈRE (ACPI)"; Windows gives
+    // thermal zone beside it when Windows exposes one. Windows does not say what a zone
+    // measures (fixed at 28 °C on some desktops), hence its label "ZONE THERMIQUE (ACPI)"; it gives
     // no other temperature without a driver. The clock moves down when the zone is shown.
     const cpuZone = cpuZoneShown(stats);
     if (NexusTelemetry.valid(stats.cpu.pCoreUtilization) && NexusTelemetry.valid(stats.cpu.eCoreUtilization)) {

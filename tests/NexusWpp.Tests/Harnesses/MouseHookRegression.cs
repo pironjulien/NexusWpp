@@ -24,6 +24,8 @@ internal static class MouseHookRegression
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern IntPtr CreateWindowEx(int exStyle, string className, string name, int style, int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
     [DllImport("user32.dll")]
+    static extern IntPtr GetDesktopWindow();
+    [DllImport("user32.dll")]
     static extern bool DestroyWindow(IntPtr window);
     [DllImport("user32.dll", EntryPoint = "RegisterClassW", CharSet = CharSet.Unicode)]
     static extern ushort RegisterClass(ref WindowClass windowClass);
@@ -131,10 +133,10 @@ internal static class MouseHookRegression
             using (ChildWindow hostChild = new ChildWindow(hostWindow.Handle))
             {
                 IntPtr render = hostChild.Handle;
-                Check(!Invoke<bool>("ShouldForwardHit", ownWindow.Handle, hostWindow.Handle, render), "own top-level window above the panel keeps its click");
-                Check(!Invoke<bool>("ShouldForwardHit", IntPtr.Zero, hostWindow.Handle, render), "no hit window is not forwarded");
-                Check(Invoke<bool>("ShouldForwardHit", render, hostWindow.Handle, render), "render window is forwarded");
-                Check(Invoke<bool>("ShouldForwardHit", hostChild.Handle, hostWindow.Handle, IntPtr.Zero), "child of the wallpaper host is forwarded");
+                Check(!Invoke<bool>("ShouldForwardHit", ownWindow.Handle, hostWindow.Handle, render, IntPtr.Zero), "own top-level window above the panel keeps its click");
+                Check(!Invoke<bool>("ShouldForwardHit", IntPtr.Zero, hostWindow.Handle, render, IntPtr.Zero), "no hit window is not forwarded");
+                Check(Invoke<bool>("ShouldForwardHit", render, hostWindow.Handle, render, IntPtr.Zero), "render window is forwarded");
+                Check(Invoke<bool>("ShouldForwardHit", hostChild.Handle, hostWindow.Handle, IntPtr.Zero, IntPtr.Zero), "child of the wallpaper host is forwarded");
                 InitCommonControls();
                 // Hidden stand-in for the desktop layer: this process's own class with Explorer's name.
                 var layer = new WindowClass { Name = "WorkerW", Procedure = NativeLibrary.GetExport(NativeLibrary.Load("user32.dll"), "DefWindowProcW") };
@@ -147,10 +149,13 @@ internal static class MouseHookRegression
                     IntPtr desktopIcons = CreateWindowEx(0, "SysListView32", "", WS_CHILD, 0, 0, 10, 10, desktop, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
                     IntPtr applicationList = CreateWindowEx(0, "SysListView32", "", WS_CHILD, 0, 0, 10, 10, ownWindow.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
                     IntPtr applicationLayer = CreateWindowEx(0, "WorkerW", "", WS_CHILD, 0, 0, 10, 10, ownWindow.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-                    Check(Invoke<bool>("ShouldForwardHit", desktop, hostWindow.Handle, render), "desktop layer (WorkerW) is forwarded");
-                    Check(desktopIcons != IntPtr.Zero && Invoke<bool>("ShouldForwardHit", desktopIcons, hostWindow.Handle, render), "desktop icon list (SysListView32) is forwarded");
-                    Check(applicationList != IntPtr.Zero && !Invoke<bool>("ShouldForwardHit", applicationList, hostWindow.Handle, render), "the list of an application above the panel keeps its click");
-                    Check(applicationLayer != IntPtr.Zero && !Invoke<bool>("ShouldForwardHit", applicationLayer, hostWindow.Handle, render), "a WorkerW inside an application keeps its click");
+                    Check(Invoke<bool>("ShouldForwardHit", desktop, hostWindow.Handle, render, desktop), "desktop layer (WorkerW) is forwarded");
+                    // The desktop window of Windows stands for a shell that runs in another process.
+                    Check(!Invoke<bool>("ShouldForwardHit", desktop, hostWindow.Handle, render, GetDesktopWindow()), "a WorkerW of another process than the shell keeps its click");
+                    Check(!Invoke<bool>("ShouldForwardHit", desktop, hostWindow.Handle, render, IntPtr.Zero), "without a shell no desktop layer is forwarded");
+                    Check(desktopIcons != IntPtr.Zero && Invoke<bool>("ShouldForwardHit", desktopIcons, hostWindow.Handle, render, desktop), "desktop icon list (SysListView32) is forwarded");
+                    Check(applicationList != IntPtr.Zero && !Invoke<bool>("ShouldForwardHit", applicationList, hostWindow.Handle, render, desktop), "the list of an application above the panel keeps its click");
+                    Check(applicationLayer != IntPtr.Zero && !Invoke<bool>("ShouldForwardHit", applicationLayer, hostWindow.Handle, render, desktop), "a WorkerW inside an application keeps its click");
                 }
                 finally { DestroyWindow(desktop); }
             }

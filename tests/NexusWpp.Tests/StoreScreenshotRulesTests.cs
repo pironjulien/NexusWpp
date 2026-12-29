@@ -22,6 +22,11 @@ public sealed class StoreScreenshotRulesTests
         Assert.Throws<ArgumentException>(() => StoreScreenshots.Viewport(2560, 1440, 1.5));
     }
 
+    // A refusal of Windows is named, not taken for an empty window.
+    [Fact]
+    public void AWindowWithoutBoundsStopsTheCapture() =>
+        Assert.ThrowsAny<Exception>(() => StoreSettingsShot.VisibleBounds(IntPtr.Zero));
+
     [Fact]
     public void PngSizeReadsTheHeader()
     {

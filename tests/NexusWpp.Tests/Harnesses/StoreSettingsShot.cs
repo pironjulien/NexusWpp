@@ -17,6 +17,13 @@ static class StoreSettingsShot
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int Left, Top, Right, Bottom; }
 
+    // Extended frame bounds: the window without its invisible borders.
+    internal static Rectangle VisibleBounds(IntPtr window)
+    {
+        Marshal.ThrowExceptionForHR(DwmGetWindowAttribute(window, 9, out RECT r, Marshal.SizeOf<RECT>()));
+        return Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+    }
+
     // Run by HarnessTests on an STA thread, after the host's startup configuration (TestEntryPoint).
     internal static void Run(params string[] args)
     {
@@ -33,9 +40,7 @@ static class StoreSettingsShot
             form.Location = new Point(SystemInformation.VirtualScreen.Left - 4000, SystemInformation.VirtualScreen.Top - 4000);
             form.Show();
             for (int i = 0; i < 30; i++) { Application.DoEvents(); Thread.Sleep(30); }
-            RECT r;
-            _ = DwmGetWindowAttribute(form.Handle, 9, out r, Marshal.SizeOf<RECT>()); // extended frame bounds, no invisible borders
-            var bounds = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+            var bounds = VisibleBounds(form.Handle);
             if (!GetWindowRect(form.Handle, out RECT whole)) throw new InvalidOperationException("The settings window has no position.");
             using (var full = new Bitmap(whole.Right - whole.Left, whole.Bottom - whole.Top))
             {

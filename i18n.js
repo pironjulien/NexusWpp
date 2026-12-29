@@ -8,7 +8,7 @@ const NexusI18n = (() => {
     const STRINGS = {
         fr: {
             "label.temperature": "TEMPÉRATURE",
-            "label.thermalZone": "CARTE MÈRE (ACPI)",
+            "label.thermalZone": "ZONE THERMIQUE (ACPI)",
             "label.coreTypes": "P / E OCCUPÉS",
             "label.coresThreads": "CŒURS / THREADS",
             "label.cacheL2L3": "CACHE L2 / L3",
@@ -77,7 +77,7 @@ const NexusI18n = (() => {
         },
         en: {
             "label.temperature": "TEMPERATURE",
-            "label.thermalZone": "MOTHERBOARD (ACPI)",
+            "label.thermalZone": "THERMAL ZONE (ACPI)",
             "label.coreTypes": "P / E BUSY",
             "label.coresThreads": "CORES / THREADS",
             "label.cacheL2L3": "L2 / L3 CACHE",

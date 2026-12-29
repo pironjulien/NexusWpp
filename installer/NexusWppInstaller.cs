@@ -165,7 +165,6 @@ namespace NexusWppInstaller
 
             progress.Report(48, T("Copying the NexusWpp files...", "Copie des fichiers de NexusWpp..."));
             ExtractPayload();
-            PersistInstallerForUninstall();
             VerifyInstallDirSecurity();
 
             progress.Report(64, T("Setting up Windows startup...", "Configuration du démarrage de Windows..."));
@@ -730,9 +729,10 @@ namespace NexusWppInstaller
 
                 using (ZipArchive archive = new ZipArchive(payload, ZipArchiveMode.Read))
                 {
-                    ReplaceFiles(archive, InstallDir);
+                    ReplaceFiles(archive, InstallDir, SelfPath);
                 }
             }
+            SecureItem(Path.Combine(InstallDir, InstallerName), false);
         }
 
         private static void RegisterStartup()
@@ -888,7 +888,7 @@ namespace NexusWppInstaller
 
         private static void RegisterUninstallEntry()
         {
-            string installerPath = Path.Combine(InstallDir, "NexusWppSetup.exe");
+            string installerPath = Path.Combine(InstallDir, InstallerName);
             string uninstallString = "\"" + installerPath + "\" /uninstall";
 
             using (RegistryKey key = Registry.LocalMachine.CreateSubKey(UninstallKeyPath))
@@ -937,18 +937,6 @@ namespace NexusWppInstaller
             {
                 return 1;
             }
-        }
-
-        private static void PersistInstallerForUninstall()
-        {
-            string source = SelfPath;
-            string destination = Path.Combine(InstallDir, "NexusWppSetup.exe");
-            if (!string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
-            {
-                File.Delete(destination);
-                File.Copy(source, destination, false);
-            }
-            SecureItem(destination, false);
         }
 
         // Removes the folder, retrying for a minute, then its Installed apps entry (when given) once the folder is gone. Always the

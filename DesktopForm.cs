@@ -135,6 +135,9 @@ namespace DesktopHtmlHost
         [LibraryImport("user32.dll")]
         private static partial IntPtr GetParent(IntPtr hWnd);
 
+        [LibraryImport("user32.dll")]
+        private static partial IntPtr GetShellWindow();
+
         private const uint GA_ROOT = 2;
 
         [LibraryImport("user32.dll")]

@@ -9,6 +9,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'log_mark.ps1')
 
 function Stop-NexusWebView2 {
     Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" -ErrorAction SilentlyContinue |
@@ -74,6 +75,7 @@ function Invoke-NexusBenchmarkRun {
     Get-Process -Name nexuswpp -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Stop-NexusWebView2
     Start-Sleep -Milliseconds 700
+    $logMark = Get-LogMark $LogPath # once the previous instance is gone: only what this run writes counts
 
     Start-Process -FilePath $AppPath -WorkingDirectory (Split-Path $AppPath) -WindowStyle Hidden
     Start-Sleep -Seconds $StartupDelaySeconds
@@ -87,15 +89,7 @@ function Invoke-NexusBenchmarkRun {
     $avgCpuCores = if ($elapsed -gt 0) { $cpuDelta / $elapsed } else { 0 }
     $avgCpuPercentOneCore = $avgCpuCores * 100.0
 
-    # Without the log, zero errors would be reported whatever happened.
-    if (!(Test-Path -LiteralPath $LogPath)) { throw "Log not found: $LogPath" }
-    # Only what this run wrote, from its first dated line on: an older error would be counted again in every run.
-    $since = $startMarker.ToString('yyyy-MM-dd HH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
-    $started = $false
-    $recentLog = @(Get-Content -LiteralPath $LogPath | Where-Object {
-        if (-not $started -and $_ -match '^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\]') { $started = $Matches[1] -ge $since }
-        $started
-    })
+    $recentLog = @(Read-LogSince $logMark)
 
     $attach = $recentLog | Select-String -Pattern "Wallpaper attached after ([0-9.]+)s" | Select-Object -Last 1
     $errors = @($recentLog | Select-String -Pattern "CONSOLE_ERROR|\] ERROR:|Telemetry .*error|UpdateTopProcesses error|Violation")

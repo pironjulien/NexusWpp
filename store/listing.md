@@ -15,9 +15,9 @@ Votre PC en direct, en fond d'écran. CPU, GPU, NPU, RAM, SSD et réseau sur un 
 
 ### Description
 
-NexusWpp transforme le bureau Windows en cockpit vivant. Derrière vos icônes, un tableau de bord animé affiche en continu l'état réel de votre machine : processeur, carte graphique, puce graphique intégrée, NPU, mémoire, chaque disque interne et réseau.
+NexusWpp transforme le bureau Windows en cockpit vivant. Derrière vos icônes, un tableau de bord animé affiche en continu l'état réel de votre machine : processeur, carte graphique, puce graphique intégrée, NPU, mémoire, disques internes et réseau.
 
-Aucun réglage n'est nécessaire : installez, et votre fond d'écran prend vie. NexusWpp détecte votre matériel et n'affiche que ce que votre PC possède réellement, avec une carte par disque interne.
+Aucun réglage n'est nécessaire : installez, et votre fond d'écran prend vie. NexusWpp détecte votre matériel et n'affiche que ce que votre PC possède réellement, avec une carte par disque interne qui a une lettre de lecteur.
 
 Chaque carte donne l'état global d'un composant en quatre informations claires, mesurées comme le Gestionnaire des tâches ; la carte centrale montre l'utilisation en direct de chacun par rapport à sa capacité réelle.
 
@@ -36,11 +36,12 @@ Confidentialité : tout est mesuré localement. Pas de compte, pas de publicité
 ### Fonctionnalités
 
 - Fond d'écran animé avec cockpit système en temps réel, derrière les icônes du bureau
-- CPU : charge, cœurs P / E (processeurs hybrides), fréquence en direct, capteur de température de la carte mère (ACPI, si Windows le donne), processus en tête
+- CPU : charge, cœurs P / E (processeurs hybrides), fréquence en direct, zone thermique (ACPI, si Windows la donne), processus en tête
 - Cartes NVIDIA : charge, fréquence en direct, température, ventilateurs, consommation et mémoire
 - Cartes graphiques AMD et Intel : charge et mémoire, température et ventilateurs si le pilote les donne
-- Puce graphique intégrée et NPU : charge, rendu hybride, moteurs vidéo et mémoire
-- RAM (utilisée, compressée, appli en tête sur 10 minutes), une carte par disque interne (espace, lecture, écriture, latence, température) et réseau (débit, utilisation du lien, latence)
+- Puce graphique intégrée : charge, rendu hybride, moteurs vidéo et mémoire
+- NPU : charge et mémoire
+- RAM (utilisée, compressée, appli en tête sur 10 minutes), une carte par disque interne avec lettre de lecteur (espace, lecture, écriture, latence, température) et réseau (débit, utilisation du lien, latence)
 - Pause automatique quand vos fenêtres couvrent tous vos écrans, reprise instantanée
 - Animations sobres à 12 images/s ; les anneaux du logo s'immobilisent avec l'économiseur d'énergie
 - Changement du mode d'alimentation Windows d'un clic sur le fond d'écran
@@ -71,9 +72,9 @@ Your PC, live, as your wallpaper. CPU, GPU, NPU, RAM, SSD and network on an anim
 
 ### Description
 
-NexusWpp turns the Windows desktop into a live cockpit. Behind your icons, an animated dashboard continuously shows the real state of your machine: processor, graphics card, integrated GPU, NPU, memory, every internal disk and network.
+NexusWpp turns the Windows desktop into a live cockpit. Behind your icons, an animated dashboard continuously shows the real state of your machine: processor, graphics card, integrated GPU, NPU, memory, internal disks and network.
 
-No setup needed: install it and your wallpaper comes alive. NexusWpp detects your hardware and only shows what your PC actually has, with one card per internal disk.
+No setup needed: install it and your wallpaper comes alive. NexusWpp detects your hardware and only shows what your PC actually has, with one card per internal disk that has a drive letter.
 
 Each card gives the overall state of a component in four clear readings, measured like Task Manager; the center map shows the live use of each one against its real capacity.
 
@@ -92,11 +93,12 @@ Privacy: everything is measured locally. No account, no ads. NexusWpp collects a
 ### Features
 
 - Animated wallpaper with a real-time system cockpit, behind your desktop icons
-- CPU: load, P/E cores (hybrid processors), live clock speed, motherboard temperature sensor (ACPI, when Windows reports it), busiest process
+- CPU: load, P/E cores (hybrid processors), live clock speed, thermal zone (ACPI, when Windows reports it), busiest process
 - NVIDIA graphics cards: load, live clock, temperature, fans, power and memory
 - AMD and Intel graphics cards: load and memory, plus temperature and fans when the driver reports them
-- Integrated GPU and NPU: load, hybrid rendering, video engines and memory
-- RAM (used, compressed, top app over 10 minutes), one card per internal disk (space, read, write, latency, temperature) and network (throughput, link use, latency)
+- Integrated GPU: load, hybrid rendering, video engines and memory
+- NPU: load and memory
+- RAM (used, compressed, top app over 10 minutes), one card per internal disk with a drive letter (space, read, write, latency, temperature) and network (throughput, link use, latency)
 - Automatic pause when your windows cover all your screens, instant resume
 - Restrained animations at 12 frames per second; the logo rings hold still with energy saver
 - Switch the Windows power mode with one click on the wallpaper

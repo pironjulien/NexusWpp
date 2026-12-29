@@ -21,7 +21,7 @@ $previousFocus = [ProbeWindow]::GetForegroundWindow()
 $desktopShell = New-Object -ComObject Shell.Application
 $forms = [Collections.Generic.List[Windows.Forms.Form]]::new()
 $start = Get-Date
-$logOffset = if(Test-Path -LiteralPath $LogPath){@(Get-Content -LiteralPath $LogPath).Count}else{0}
+. (Join-Path $PSScriptRoot 'log_mark.ps1')
 
 function Pump([double]$Duration) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -97,6 +97,7 @@ try {
     Pump 1
     Get-Process -Name nexuswpp -ErrorAction SilentlyContinue | Stop-Process -Force
     Pump 1
+    $logMark = Get-LogMark $LogPath
     Start-Process -FilePath $AppPath -WorkingDirectory (Split-Path -Parent $AppPath) -WindowStyle Hidden
     Pump 4
     $stages=@()
@@ -112,7 +113,7 @@ try {
     $stages+=Measure-Stage 'transparent-windows'
     Close-Cover
     Pump 2
-    $newLog=@(Get-Content -LiteralPath $LogPath | Select-Object -Skip $logOffset)
+    $newLog=@(Read-LogSince $logMark)
     $payload=[pscustomobject]@{
         StartedAt=$start.ToString('o');AppPath=$AppPath;Stages=$stages;
         Events=@($newLog|Where-Object {$_ -match 'Runtime suspend|Runtime resume|WebView2 suspension|REQUEST_TELEMETRY|error|ERROR'}|ForEach-Object {$_.ToString()})

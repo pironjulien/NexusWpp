@@ -6,6 +6,8 @@ if($LASTEXITCODE -ne 0){throw 'JavaScript feature regressions failed.'}
 if($LASTEXITCODE -ne 0){throw 'The animation clock starts before the page scripts are loaded or stays stuck after a failed frame.'}
 & node (Join-Path $PSScriptRoot 'tests\i18n.test.js')
 if($LASTEXITCODE -ne 0){throw 'Interface texts are missing in a language.'}
+& node (Join-Path $PSScriptRoot 'tests\benchmark.test.js')
+if($LASTEXITCODE -ne 0){throw 'The benchmark does not count the errors of its own run only.'}
 & node (Join-Path $PSScriptRoot 'tests\release_checks.test.js')
 if($LASTEXITCODE -ne 0){throw 'A release would not wait for the checks of its commit as expected.'}
 # C# tests on xUnit v3 (tests\NexusWpp.Tests): sensor, telemetry and alert rules, monitor coverage behind the pause, then

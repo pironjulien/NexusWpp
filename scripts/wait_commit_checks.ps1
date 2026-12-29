@@ -2,6 +2,7 @@
 # workflows are green on the commit to publish. Same rule as the shared product-promote of NexusSystem: one that is red
 # or cancelled refuses at once; one still running is awaited up to TimeoutMinutes; one that never started is refused
 # after StartMinutes, never awaited for good. The latest run of each workflow counts. Needs only actions: read.
+#Requires -Version 7
 param(
     [string]$Repository = $env:REPOSITORY,
     [string]$Commit = $env:GITHUB_SHA,

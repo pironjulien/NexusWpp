@@ -11,23 +11,25 @@ ones, from before version numbers, carry their date only. Versions without a Git
 - CPU card of hybrid processors: the label reads "P / E BUSY" ("P / E OCCUPÉS" in French) instead of "P / E CORES". Both figures are
   the time the cores are busy, while the total follows Task Manager and counts the turbo clock: it can be higher than both.
 - The Microsoft Store page says more exactly what NexusWpp does: the pause needs all screens covered, the cockpit is on the main
-  screen, one card per internal disk, AMD and Intel graphics cards, and a CPU card sensor that is the motherboard's. Its pictures no longer show the names of the processes of the PC they are made on, nor its user's own logo.
+  screen, one card per internal disk with a drive letter, AMD and Intel graphics cards, the iGPU and the NPU apart, and an ACPI thermal zone on the CPU card. Its pictures no longer show the names of the processes of the PC they are made on, nor its user's own logo.
 
 ### Fixed
-- CPU card: the sensor read through ACPI is named for what it is, "MOTHERBOARD (ACPI)" ("CARTE MÈRE (ACPI)" in French). It was called
-  "TEMPERATURE (ACPI)" on the processor's card, although it stays at 28 °C on some desktops whatever the load.
+- CPU card: the sensor read through ACPI is named for what it is, "THERMAL ZONE (ACPI)" ("ZONE THERMIQUE (ACPI)" in French). It was
+  called "TEMPERATURE (ACPI)" on the processor's card, although Windows does not say what a zone measures, and it stays at 28 °C on
+  some desktops whatever the load.
 - The privacy statement (README and Store page) names the ping to the router, used when neither 1.1.1.1 nor 8.8.8.8 answers.
 - A click on a list of another application (7-Zip, for example) placed over the power panel no longer goes to the wallpaper, where it
   could change the Windows power mode without being seen.
 - After a Remote Desktop disconnection, the wallpaper stays paused until the return. Windows recreates its window at that moment, and
   it went on working for nobody.
 - Network card: when the rates cannot be read, it gets the same "stale" badge as the other cards, and a screen reader hears
-  "unavailable" instead of 0 % when they never were. With two network cards, the traffic of one that has no Windows counter is no
-  longer missing from the total.
-- Desktop version: an update that stops while copying its files (disk full) leaves the installed version whole instead of a mix of
-  both.
+  "unavailable" instead of 0 % when they never were. With two network cards, a total never misses the traffic of one: until both can
+  be read, the rate is unknown.
+- Desktop version: an update that stops while copying its files (disk full, file kept in use) leaves the installed version whole,
+  with its uninstaller, instead of a mix of both.
 - Closing the settings while an image is being imported no longer leaves the old logo on the wallpaper until the next start.
-- Disk card: a disk whose volume cannot be read (locked by BitLocker, for example) shows "—" instead of 0 % used.
+- Disk card: a disk with a volume that cannot be read (locked by BitLocker, for example) shows "—" instead of 0 % used, or of the use
+  of its other volumes alone.
 - GPU, integrated GPU and NPU load: many small users of the chip add up exactly. Each was rounded first, so ten of them at 0.4 %
   counted for nothing.
 - The integrated graphics of Ryzen processors named "RX Vega 11 Graphics" keep their integrated GPU card when the BIOS reserves 1 GB

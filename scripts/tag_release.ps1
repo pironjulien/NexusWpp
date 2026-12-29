@@ -3,6 +3,7 @@
 #   .\scripts\tag_release.ps1             checks, before the push, that the version is ready to release
 #   .\scripts\tag_release.ps1 -Download   downloads the files of the release v<VERSION> into dist\release and checks
 #                                         their attestation: the MSIX there is the one to submit to the Store
+#Requires -Version 7
 param([switch]$Download)
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path

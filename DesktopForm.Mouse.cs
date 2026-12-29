@@ -122,7 +122,7 @@ namespace DesktopHtmlHost
             if (routing == null || lParam == IntPtr.Zero) return false;
             MSLLHOOKSTRUCT down = *(MSLLHOOKSTRUCT*)lParam;
             if (!routing.ScreenBounds.Contains(down.pt.x, down.pt.y) || !IsWindow(routing.RenderWindow)) return false;
-            if (!ShouldForwardHit(WindowFromPoint(down.pt), routing.HostWindow, routing.RenderWindow)) return false;
+            if (!ShouldForwardHit(WindowFromPoint(down.pt), routing.HostWindow, routing.RenderWindow, GetShellWindow())) return false;
             if (!ForwardMouseClick(routing.RenderWindow, down.pt.x, down.pt.y, message)) return false;
             pairedRenderWindow = routing.RenderWindow;
             return true;
@@ -130,16 +130,19 @@ namespace DesktopHtmlHost
 
         // Only the wallpaper itself or the desktop layers above it. Any other window,
         // including our own settings window, file dialog or tray menu, keeps its click.
-        private static bool ShouldForwardHit(IntPtr hit, IntPtr hostWindow, IntPtr renderWindow)
+        private static bool ShouldForwardHit(IntPtr hit, IntPtr hostWindow, IntPtr renderWindow, IntPtr shellWindow)
         {
             if (hit == IntPtr.Zero) return false;
             if (hit == renderWindow || hit == hostWindow) return true;
             if (hostWindow != IntPtr.Zero && IsChild(hostWindow, hit)) return true;
             string cls = GetWindowClassName(hit);
             if (cls != "Progman" && cls != "WorkerW" && cls != "SHELLDLL_DefView" && cls != "SysListView32") return false;
-            // Applications use these classes too (the lists of Registry Editor or 7-Zip): only the desktop's own are below its root.
-            string root = GetWindowClassName(GetAncestor(hit, GA_ROOT));
-            return root == "Progman" || root == "WorkerW";
+            // Applications use these classes too (the lists of Registry Editor or 7-Zip): only the desktop's own are below its
+            // root, in the process of the shell.
+            IntPtr rootWindow = GetAncestor(hit, GA_ROOT);
+            string root = GetWindowClassName(rootWindow);
+            if (root != "Progman" && root != "WorkerW") return false;
+            return GetWindowThreadProcessId(rootWindow, out uint owner) != 0 && GetWindowThreadProcessId(shellWindow, out uint shell) != 0 && owner == shell;
         }
 
         // Panel rectangle reported by the page, limited to the wallpaper client area.

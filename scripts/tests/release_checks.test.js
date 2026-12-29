@@ -76,6 +76,9 @@ assert.match(result.text, /is ready: push main/);
 refused(ready(1, 'proxyconnect tcp: connection refused'), /could not be asked.*proxyconnect/);
 refused(ready(0, '{"tagName":"v"}'), /already exists/);
 
+// Windows PowerShell 5.1 turns the first error line of gh into an exception: both scripts refuse to start there.
+for (const file of ['tag_release.ps1', 'wait_commit_checks.ps1']) assert.match(read('scripts', file), /^#Requires -Version 7$/m, file);
+
 // The workflows awaited exist and run on every push to main; publish needs the job, which can only read.
 const awaited = read('scripts', 'wait_commit_checks.ps1').match(/\$Workflows = @\(([^)]*)\)/)[1].match(/[\w-]+\.yml/g);
 assert.deepEqual(awaited, ['ci.yml', 'codeql.yml', 'security.yml']);

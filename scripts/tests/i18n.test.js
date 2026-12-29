@@ -13,10 +13,10 @@ for (const language of ['fr', 'en']) {
     for (const [key, text] of Object.entries(STRINGS[language])) assert.ok(typeof text === 'string' && text.trim(), `${language} ${key} is empty`);
 }
 
-// The ACPI zone is a sensor of the motherboard, stuck at 28 °C on some desktops: its label never reads as the processor's
-// temperature, on a card that is the processor's.
-assert.match(STRINGS.fr['label.thermalZone'], /CARTE MÈRE/);
-assert.match(STRINGS.en['label.thermalZone'], /MOTHERBOARD/);
+// Windows does not say what an ACPI thermal zone measures: its label names neither the processor, on whose card it is, nor
+// the motherboard.
+assert.equal(STRINGS.fr['label.thermalZone'], 'ZONE THERMIQUE (ACPI)');
+assert.equal(STRINGS.en['label.thermalZone'], 'THERMAL ZONE (ACPI)');
 
 // Keys used by the page: data-i18n attributes and quoted "group.name" keys in the scripts.
 const used = new Set();

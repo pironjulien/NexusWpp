@@ -412,6 +412,39 @@ public sealed class FeatureRegressionTests
         Assert.Equal(0, kilobytes);
     }
 
+    // Same rule for the interface table: a card just back, or without a row, makes the total unknown.
+    [Fact]
+    public void AnInterfaceTableMissingOneCardIsNotATotal()
+    {
+        static InterfaceTable.Row Row(string id, long received, bool up = true) => new(id, id, id, 6, true, up, up, 1000, received, 0);
+        using var network = new NetworkTelemetry { adapters = [new() { Id = "a", PdhInstance = "a" }, new() { Id = "b", PdhInstance = "b" }] };
+        long Read(params InterfaceTable.Row[] table)
+        {
+            System.Threading.Thread.Sleep(150);
+            network.UpdateFromInterfaceCounters([.. table]);
+            return network.RxKBps;
+        }
+        Read(Row("a", 0), Row("b", 0, up: false));
+        Assert.Equal(0, Read(Row("a", 0), Row("b", 0, up: false))); // a card that is down has no traffic
+        Assert.Equal(-1, Read(Row("a", 0), Row("b", 90_000_000))); // just back: its traffic is not known yet
+        Assert.True(Read(Row("a", 0), Row("b", 99_000_000)) > 0);
+        Assert.Equal(-1, Read(Row("a", 0))); // no row
+    }
+
+    // A volume that cannot be read (locked by BitLocker) leaves the use of its disk unknown, not the one of its other volumes.
+    [Fact]
+    public void ADiskWithAnUnreadableVolumeHasNoPartialUse()
+    {
+        static (long, long)? Read(string letter) => letter switch
+        {
+            "C:" => (100, 40), "D:" => (300, 60), "E:" => null, _ => throw new System.IO.IOException()
+        };
+        Assert.Equal((400L, 100L), TelemetryCollector.DiskSpace(["C:", "D:"], Read));
+        Assert.Null(TelemetryCollector.DiskSpace(["C:", "E:"], Read));
+        Assert.Null(TelemetryCollector.DiskSpace(["C:", "F:"], Read));
+        Assert.Null(TelemetryCollector.DiskSpace([], Read));
+    }
+
     // Two Wi-Fi cards connected: the signal is the one of the card named on the screen.
     [Fact]
     public void WifiSignalIsReadFromTheCardShown()

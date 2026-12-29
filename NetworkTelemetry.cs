@@ -18,7 +18,7 @@ namespace DesktopHtmlHost
         internal const string PdhSent = @"\Network Interface(*)\Bytes Sent/sec";
         const int IdentityRefreshMs = 30000;
 
-        sealed class Adapter
+        internal sealed class Adapter
         {
             internal required string Id, PdhInstance;
         }
@@ -31,7 +31,7 @@ namespace DesktopHtmlHost
         readonly Stopwatch clock = Stopwatch.StartNew();
         volatile bool identityDirty = true;
         long lastIdentityMs;
-        List<Adapter> adapters = new List<Adapter>();
+        internal List<Adapter> adapters = new List<Adapter>();
         bool pdhAvailable;
         // Fallback when the PDH object is missing: byte counters differenced per interface Id, so
         // an adapter that reconnects never injects its whole cumulative counter.
@@ -160,24 +160,24 @@ namespace DesktopHtmlHost
             double seconds = previousBytesMs < 0 ? 0 : (now - previousBytesMs) / 1000.0;
             var current = new Dictionary<string, long[]>();
             long rx = 0, tx = 0;
-            bool compared = false;
             var counted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var adapter in adapters) counted.Add(adapter.Id);
+            // Every counted adapter needs its row, and an earlier reading when it is up (one just back, after a wake, has
+            // none): the sum of the others would miss its traffic.
+            bool complete = true;
             foreach (var ni in table)
             {
-                if (!ni.Up || !counted.Contains(ni.Id)) continue;
+                if (!counted.Remove(ni.Id) || !ni.Up) continue;
                 var bytes = new[] { ni.BytesReceived, ni.BytesSent };
                 current[ni.Id] = bytes;
-                long[]? before;
-                if (previousBytes.TryGetValue(ni.Id, out before))
+                if (previousBytes.TryGetValue(ni.Id, out long[]? before))
                 {
-                    compared = true;
                     rx += Math.Max(0, bytes[0] - before[0]);
                     tx += Math.Max(0, bytes[1] - before[1]);
                 }
+                else complete = false;
             }
-            // Adapters just back (a wake), without an earlier reading to compare with: unknown, not a rate of zero.
-            bool valid = seconds > 0.1 && seconds <= 2.5 && (compared || current.Count == 0);
+            bool valid = seconds > 0.1 && seconds <= 2.5 && complete && counted.Count == 0;
             RxKBps = valid ? (long)(rx / 1024.0 / seconds) : -1;
             TxKBps = valid ? (long)(tx / 1024.0 / seconds) : -1;
             previousBytes.Clear();

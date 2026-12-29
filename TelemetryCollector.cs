@@ -259,6 +259,30 @@ namespace DesktopHtmlHost
             return int.TryParse(space < 0 ? instance : instance.Substring(0, space), NumberStyles.None, CultureInfo.InvariantCulture, out int number) ? number : -1;
         }
 
+        // Size and free space of all the volumes of a disk; null when one cannot be read (locked by BitLocker): the use of the
+        // others is not the one of the disk.
+        internal static (long Total, long Free)? DiskSpace(IEnumerable<string> letters, Func<string, (long Total, long Free)?> read)
+        {
+            long total = 0, free = 0;
+            try
+            {
+                foreach (string letter in letters)
+                {
+                    if (read(letter) is not var (size, available)) return null;
+                    total += size;
+                    free += available;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+            return total > 0 ? (total, free) : null;
+        }
+
+        private static (long Total, long Free)? VolumeSpace(string letter)
+        {
+            var drive = new DriveInfo(letter);
+            return drive.IsReady ? (drive.TotalSize, drive.AvailableFreeSpace) : null;
+        }
+
         private List<DiskReading> ReadDisks(bool perfSampled, bool saveEnergy)
         {
             long now = collectClock.ElapsedMilliseconds;
@@ -280,16 +304,12 @@ namespace DesktopHtmlHost
             foreach (var disk in physicalDisks)
             {
                 var reading = new DiskReading { Number = disk.Number, Name = disk.Name, Rotational = disk.Rotational, Letters = string.Join(" ", disk.Letters) };
-                long total = 0, free = 0;
-                foreach (string letter in disk.Letters)
+                if (DiskSpace(disk.Letters, VolumeSpace) is var (total, free))
                 {
-                    try { var drive = new DriveInfo(letter); if (drive.IsReady) { total += drive.TotalSize; free += drive.AvailableFreeSpace; } }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
+                    reading.TotalGb = total / (1024.0 * 1024.0 * 1024.0);
+                    reading.FreeGb = free / (1024.0 * 1024.0 * 1024.0);
+                    reading.StoragePercent = (int)Math.Round((1.0 - (double)free / total) * 100);
                 }
-                reading.TotalGb = total / (1024.0 * 1024.0 * 1024.0);
-                reading.FreeGb = free / (1024.0 * 1024.0 * 1024.0);
-                if (total > 0) reading.StoragePercent = (int)Math.Round((1.0 - (double)free / total) * 100); // a locked volume has no size
                 if (read.TryGetValue(disk.Number, out double r) && write.TryGetValue(disk.Number, out double w))
                 {
                     reading.ReadMb = Math.Max(0, r) / (1024.0 * 1024.0);
@@ -657,9 +677,10 @@ namespace DesktopHtmlHost
             }
         }
 
-        // Real CPU temperature. Tries the thermal zone performance counter first because it is
-        // readable without administrator rights, then the ACPI WMI class. Returns -1 when no
-        // sensor is exposed so the UI can substitute another real metric.
+        // Warmest ACPI thermal zone; Windows does not say which component a zone measures. Tries the
+        // thermal zone performance counter first because it is readable without administrator rights,
+        // then the ACPI WMI class. Returns -1 when no sensor is exposed so the UI can substitute
+        // another real metric.
         private int GetCpuTemperature()
         {
             long nowMs = collectClock.ElapsedMilliseconds;
