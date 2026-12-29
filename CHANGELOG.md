@@ -25,11 +25,13 @@ ones, from before version numbers, carry their date only. Versions without a Git
 - Network card: when the rates cannot be read, it gets the same "stale" badge as the other cards, and a screen reader hears
   "unavailable" instead of 0 % when they never were. With two network cards, a total never misses the traffic of one: until both can
   be read, the rate is unknown.
-- Desktop version: an update that stops while copying its files (disk full, file kept in use) leaves the installed version whole,
-  with its uninstaller, instead of a mix of both.
+- Desktop version: an update that stops while copying its files (disk full, file kept in use) puts the installed version back, with
+  its uninstaller, instead of leaving a mix of both. When a file cannot be put back, or the installer is killed meanwhile, NexusWpp
+  does not start on the mix: running the installer again first puts the previous files back.
+- Desktop version: only one installation or uninstallation runs at a time. A second one says so and changes nothing.
 - Closing the settings while an image is being imported no longer leaves the old logo on the wallpaper until the next start.
-- Disk card: a disk with a volume that cannot be read (locked by BitLocker, for example) shows "—" instead of 0 % used, or of the use
-  of its other volumes alone.
+- Disk card: a disk with a volume that cannot be read (locked by BitLocker, for example) no longer shows 0 % used, or the use of its
+  other volumes alone: the percentage is "—", or the last one read, marked as stale.
 - GPU, integrated GPU and NPU load: many small users of the chip add up exactly. Each was rounded first, so ten of them at 0.4 %
   counted for nothing.
 - The integrated graphics of Ryzen processors named "RX Vega 11 Graphics" keep their integrated GPU card when the BIOS reserves 1 GB

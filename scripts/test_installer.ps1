@@ -65,6 +65,16 @@ try {
     Check ((Get-ItemProperty -Path $uninstallKey).DisplayVersion -eq $version) 'Installed apps entry carries the version'
     Install-Silently 'silent upgrade'
 
+    # Another installation is running: this one leaves everything alone, before stopping or preparing anything.
+    $lock = [Threading.Mutex]::new($true, 'Global\NexusWppInstaller')
+    try {
+        $marker = New-Item -ItemType Directory -Path (Join-Path $installDir 'update')
+        $second = Start-Process -FilePath $setup -ArgumentList '/silent' -Wait -PassThru
+        Check ($second.ExitCode -eq 1) "a second installation at the same time exits with 1 (got $($second.ExitCode))"
+        Check (Test-Path -LiteralPath $marker.FullName) 'the folder of the first installation is untouched'
+        Remove-Item -LiteralPath $marker.FullName
+    } finally { $lock.ReleaseMutex(); $lock.Dispose() }
+
     # A folder whose security changed since (a file owned by someone else): removed whole once the uninstaller has closed, its
     # Installed apps entry with it, never before.
     $foreign = Join-Path $installDir 'foreign.txt'

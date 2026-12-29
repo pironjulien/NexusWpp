@@ -60,6 +60,15 @@ namespace NexusWppInstaller
                 return 1;
             }
 
+            // Before anything is stopped or prepared: two installations would undo each other's files.
+            using Mutex? alone = TakeInstallerLock(@"Global\NexusWppInstaller");
+            if (alone == null)
+            {
+                Log("Another NexusWpp installation or uninstallation is running.");
+                Show(silent, T("A NexusWpp installation or uninstallation is already running. Close it, then try again.", "Une installation ou désinstallation de NexusWpp est déjà en cours. Fermez-la, puis réessayez."));
+                return 1;
+            }
+
             // This executable is copied into the install folder and run elevated from there later: without delete
             // sharing, no other program can rename it and put its own file in its place meanwhile.
             using FileStream self = new FileStream(SelfPath, FileMode.Open, FileAccess.Read, FileShare.Read);
@@ -141,8 +150,8 @@ namespace NexusWppInstaller
             try { return InstallFiles(progress); }
             catch
             {
-                // The previous version was stopped first: when it is still whole, it comes back at once.
-                if (File.Exists(Path.Combine(InstallDir, "nexuswpp.exe")) && FindUntrustedItem(InstallDir) == null) StartWallpaper();
+                // The version in place was stopped first: it comes back at once. It is whole when its executable is there (ReplaceFiles).
+                if (File.Exists(Path.Combine(InstallDir, HostName)) && FindUntrustedItem(InstallDir) == null) StartWallpaper();
                 throw;
             }
         }
